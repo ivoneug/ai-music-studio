@@ -75,7 +75,19 @@ final class StudioProvider {
     }
 
     @MainActor
-    private func render(_ song: Song) async throws {
+    private func render(_ song: Song, revision: Revision?) async throws {
+        var codes: String?
+        if let revision, revision.kind == .remaster {
+            do {
+                codes = try await library.codes(for: revision.source)
+            } catch {
+                state.failure = Localizations.Error.replay
+                return
+            }
+            guard state.cancelling == false else {
+                return
+            }
+        }
         let folder = song.audio.deletingLastPathComponent()
         let input = folder.appending(path: "request.json")
         let manager = FileManager.default
@@ -86,7 +98,7 @@ final class StudioProvider {
                 try? manager.removeItem(at: folder)
             }
         }
-        try song.draft.requestData().write(to: input, options: .atomic)
+        try song.draft.requestData(audioCodes: codes).write(to: input, options: .atomic)
         let context = song.draft.context
         let command = Command(
             executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/mm-synth"),
@@ -179,11 +191,30 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     func generate(_ draft: Draft) {
+        submit(draft, revision: nil)
+    }
+
+    func revise(_ revision: Revision) {
+        guard revision.valid, state.songs.contains(where: { $0.id == revision.source.id }) else {
+            return
+        }
+        submit(revision.draft, revision: revision)
+    }
+
+    @MainActor
+    private func submit(_ draft: Draft, revision: Revision?) {
         guard draft.isValid, state.ready, state.busy == false else {
             return
         }
         start(Localizations.Stage.loading)
-        let song = Song(id: UUID(), date: Date(), title: draft.displayTitle, draft: draft)
+        let song = Song(
+            id: UUID(),
+            date: Date(),
+            title: draft.displayTitle,
+            draft: draft,
+            sourceID: revision?.source.id,
+            operation: revision?.kind
+        )
         Task { @MainActor in
             defer {
                 finish()
@@ -192,7 +223,7 @@ extension StudioProvider: StudioProviderProtocol {
                 return
             }
             do {
-                try await render(song)
+                try await render(song, revision: revision)
             } catch {
                 report(error)
             }

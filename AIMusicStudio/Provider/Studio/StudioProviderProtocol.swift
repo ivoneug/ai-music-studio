@@ -24,6 +24,7 @@ protocol StudioProviderProtocol: AnyObject {
     var state: StudioState { get }
     func activate()
     func generate(_ draft: Draft)
+    func revise(_ revision: Revision)
     func install()
     func cancel()
     func favorite(_ song: Song)

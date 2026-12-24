@@ -22,6 +22,45 @@ final class RenderTests: XCTestCase {
         draft.style = "Instrumental synthwave, analog bass and neon pads, 118 BPM"
         draft.duration = 4
         draft.steps = 12
+        draft.seed = 74
+        defer {
+            provider.cancel()
+            for song in provider.state.songs {
+                try? FileManager.default.removeItem(at: song.audio.deletingLastPathComponent())
+            }
+        }
+        let stages = await render(provider) {
+            provider.generate(draft)
+        }
+        XCTAssertEqual(stages, [.compose, .render, .decode])
+        let track = try XCTUnwrap(provider.state.current)
+        XCTAssertGreaterThan(provider.state.duration, 0)
+        let peaks = try WaveformParser.peaks(url: track.audio)
+        XCTAssertGreaterThan(peaks.max() ?? 0, 0)
+        let original = try await TestLibrary().codes(for: track)
+        var longer = Revision(source: track, kind: .extend)
+        longer.duration = 6
+        _ = await render(provider) {
+            provider.revise(longer)
+        }
+        let extended = try XCTUnwrap(provider.state.current)
+        let continuation = try await TestLibrary().codes(for: extended)
+        XCTAssertTrue(continuation.hasPrefix(original + ","))
+        let replay = await render(provider) {
+            provider.revise(Revision(source: track, kind: .remaster))
+        }
+        XCTAssertEqual(replay, [.render, .decode])
+        let master = try XCTUnwrap(provider.state.current)
+        let codes = try await TestLibrary().codes(for: master)
+        XCTAssertEqual(master.draft.steps, 30)
+        XCTAssertEqual(master.sourceID, track.id)
+        XCTAssertEqual(codes, original)
+        XCTAssertEqual(provider.state.songs.count, 3)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: track.audio.path))
+    }
+
+    @MainActor
+    private func render(_ provider: StudioProvider, start: () -> Void) async -> Set<RenderProgress.Phase> {
         let completion = expectation(description: "Render finished")
         var stages = Set<RenderProgress.Phase>()
         let subscription = provider.publisher
@@ -36,21 +75,11 @@ final class RenderTests: XCTestCase {
                     completion.fulfill()
                 }
             }
-        defer {
-            subscription.cancel()
-            provider.cancel()
-            if let song = provider.state.current {
-                try? FileManager.default.removeItem(at: song.audio.deletingLastPathComponent())
-            }
-        }
-        provider.generate(draft)
+        start()
         await fulfillment(of: [completion], timeout: 300)
+        subscription.cancel()
         XCTAssertNil(provider.state.failure)
-        XCTAssertEqual(stages, [.compose, .render, .decode])
-        let track = try XCTUnwrap(provider.state.current)
-        XCTAssertGreaterThan(provider.state.duration, 0)
-        let peaks = try WaveformParser.peaks(url: track.audio)
-        XCTAssertGreaterThan(peaks.max() ?? 0, 0)
+        return stages
     }
 
 }
