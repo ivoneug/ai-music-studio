@@ -1,5 +1,8 @@
 # AI Music Studio
 
+Перед развитием приложения сверяться с [ROADMAP.md](ROADMAP.md). После проверки
+этапа обновлять план. Интеграцию YuE2 начинать после выбора варианта на слух.
+
 Нативное окно macOS для локальной генерации MiniMax Music 3 на Apple Silicon.
 За основу взяты архитектура и инструменты Xcode Pilot. Никаких HTTP-серверов.
 SwiftUI, AppKit, Combine, AVFoundation, Swift 5, macOS 14 (обе настройки в project.yml).

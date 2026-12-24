@@ -1,6 +1,6 @@
 # AI Music Studio
 
-**English** · [Русский](README.ru.md)
+**English** · [Русский](README.ru.md) · [Roadmap (in Russian)](ROADMAP.md)
 
 A native macOS app for generating music locally with MiniMax Music 3 on Apple Silicon.
 Describe a sound, try a few short drafts, then turn your favorite into a full-length track
