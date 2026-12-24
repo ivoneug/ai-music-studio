@@ -1,0 +1,73 @@
+--- a/src/pipeline.cpp
++++ b/src/pipeline.cpp
+@@ -387,6 +387,18 @@
+         max_frames = kv_budget;
+     }
+
++    // mm-lm --reinterpret supplies the original feedback frame and one
++    // RVQ row per output frame. Never truncate a constrained sequence.
++    std::vector<int> reference;
++    if (!req.audio_codes.empty()) {
++        reference = codes_parse(req.audio_codes);
++        if (reference.empty() || (int) (reference.size() / 8) - 1 > max_frames) {
++            fprintf(stderr, "[AR] FATAL: invalid or oversized reinterpretation range\n");
++            return PIPELINE_FAILED;
++        }
++        max_frames = (int) (reference.size() / 8) - 1;
++    }
++
+     // Current per-stream state in KV set order: rows [cond 0..N-1,
+     // uncond N..2N-1], seeded from the shared prefill
+     std::vector<float> cur_logits((size_t) 2 * N * V), cur_hidden((size_t) 2 * N * H);
+@@ -424,6 +436,11 @@
+         for (int i = 0; i < N; i++) {
+             sampled[i] = mm3_cfg_sample(cur_logits.data() + (size_t) i * V, cur_logits.data() + (size_t) (N + i) * V,
+                                         allowed, req.lm_cfg, req.lm_top_k, rng[i]);
++            // Consume the normal semantic draw to keep the depth RNG aligned.
++            // Condition all seven acoustic draws on the source semantic token.
++            if (!reference.empty()) {
++                sampled[i] = MM3_AUDIO_CODE_OFFSET + reference[(size_t) frame_index * 8];
++            }
+             if (!done[i] && sampled[i] == MM3_AUDIO_END) {
+                 fprintf(stderr, "[AR] Song %d: end of audio token at frame %d\n", i, frame_index);
+                 done[i] = true;
+--- a/tools/mm-lm.cpp
++++ b/tools/mm-lm.cpp
+@@ -30,6 +30,7 @@
+             "  --request <json>       Input request JSON (carries model routing)\n"
+             "\n"
+             "Optional:\n"
++            "  --reinterpret          Keep semantic tokens from audio_codes and resample acoustic codes\n"
+             "  --device <name>        Compute device: CUDA0, Vulkan0, MTL0, CPU...\n"
+             "                         (default: best available)\n"
+             "  --caption <text>       Caption (instead of --request)\n"
+@@ -63,6 +64,7 @@
+
+ int main(int argc, char ** argv) {
+     std::string       models, out_path = "request.json", request_path, dump_tokens_path, device;
++    bool              reinterpret = false;
+     MM3Request        req;
+     MM3PipelineParams params;
+     request_init(&req);
+@@ -78,6 +80,8 @@
+             models = argv[++i];
+         } else if (a == "--request" && i + 1 < argc) {
+             request_path = argv[++i];
++        } else if (a == "--reinterpret") {
++            reinterpret = true;
+         } else if (a == "--device" && i + 1 < argc) {
+             device = argv[++i];
+         } else if (a == "--caption" && i + 1 < argc) {
+@@ -121,7 +125,11 @@
+         fprintf(stderr, "[LM] FATAL: caption and lyrics are required\n");
+         return 1;
+     }
+-    if (!req.audio_codes.empty()) {
++    if (reinterpret && req.audio_codes.empty()) {
++        fprintf(stderr, "[LM] FATAL: --reinterpret requires audio_codes\n");
++        return 1;
++    }
++    if (!reinterpret && !req.audio_codes.empty()) {
+         fprintf(stderr, "[LM] FATAL: the request already carries audio_codes\n");
+         return 1;
+     }

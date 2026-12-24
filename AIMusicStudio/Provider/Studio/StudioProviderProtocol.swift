@@ -3,6 +3,11 @@
 import Combine
 import Foundation
 
+enum StudioPreview: Equatable {
+    case full(URL)
+    case selection(URL, Range<Int>)
+}
+
 struct StudioState {
     var songs: [Song] = []
     var current: Song?
@@ -16,6 +21,10 @@ struct StudioState {
     var position: TimeInterval = .zero
     var duration: TimeInterval = .zero
     var playing = false
+    var takes: [SectionTake] = []
+    var previewing: StudioPreview?
+    var previewTime: TimeInterval = 0
+    var history: [SectionEdit] = []
 }
 
 @MainActor
@@ -25,6 +34,11 @@ protocol StudioProviderProtocol: AnyObject {
     func activate()
     func generate(_ draft: Draft)
     func revise(_ revision: Revision)
+    func loadHistory(_ source: Song)
+    func reinterpret(_ source: Song, edit: SectionEdit)
+    func audition(_ preview: StudioPreview?)
+    func apply(_ take: SectionTake, fade: Double, save: Bool) async -> Bool
+    func closeEditor()
     func install()
     func cancel()
     func trash(_ song: Song)

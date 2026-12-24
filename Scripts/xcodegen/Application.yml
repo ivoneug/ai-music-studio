@@ -29,12 +29,14 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -eu
-          helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/mm-synth"
-          mkdir -p "$(dirname "$helper")"
-          cp "$SRCROOT/build/native/mm-synth" "$helper"
-          if [ "$CODE_SIGNING_ALLOWED" != NO ]; then
-              codesign --force --options runtime --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$helper"
-          fi
+          for name in mm-synth mm-lm; do
+              helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/$name"
+              mkdir -p "$(dirname "$helper")"
+              cp "$SRCROOT/build/native/$name" "$helper"
+              if [ "$CODE_SIGNING_ALLOWED" != NO ]; then
+                  codesign --force --options runtime --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$helper"
+              fi
+          done
 
     info:
       path: ../../${PROJECT_NAME}/Resources/Plist/Info.plist
@@ -74,8 +76,8 @@ settingGroups:
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
     # Versioning
-    CURRENT_PROJECT_VERSION: 6
-    MARKETING_VERSION: 0.2.2
+    CURRENT_PROJECT_VERSION: 7
+    MARKETING_VERSION: 0.3.0
     # Asset Catalog Compiler - Options
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

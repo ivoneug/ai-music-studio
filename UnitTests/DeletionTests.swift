@@ -87,6 +87,10 @@ private final class TestPlayer: PlayerServiceProtocol {
         duration = 15
     }
 
+    func load(_ data: Data) throws {
+        duration = 1
+    }
+
     func unload() {
         duration = 0
         playing = false

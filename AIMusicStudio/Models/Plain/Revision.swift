@@ -24,7 +24,7 @@ struct Revision: Identifiable {
         }
         switch kind {
         case .extend:
-            return duration > source.draft.targetDuration && Draft.durations.contains(duration)
+            return source.edit == nil && duration > source.draft.targetDuration && Draft.durations.contains(duration)
         case .remaster:
             return steps > source.draft.steps
         }

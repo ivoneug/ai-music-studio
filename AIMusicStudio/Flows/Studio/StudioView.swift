@@ -30,6 +30,10 @@ struct StudioView: View {
             .sheet(item: $model.revision) { selection in
                 RevisionView(selection: selection, submit: model.revise)
             }
+            .sheet(item: $model.editSource) { source in
+                ReinterpretView(model: model, source: source)
+                    .interactiveDismissDisabled()
+            }
             .alert(item: $model.pendingDeletion) { song in
                 Alert(
                     title: Text(Localizations.Studio.trashTitle(song.title)),
@@ -108,10 +112,13 @@ struct StudioView: View {
 
     private func revisionButtons(_ song: Song) -> some View {
         HStack(spacing: Margin.x4) {
+            Button(Localizations.Edit.title) {
+                model.editSource = song
+            }
             Button(Localizations.Studio.extend) {
                 model.revision = Revision(source: song, kind: .extend)
             }
-            .disabled(song.draft.targetDuration >= Draft.durations.upperBound)
+            .disabled(song.edit != nil || song.draft.targetDuration >= Draft.durations.upperBound)
             Button(Localizations.Studio.remaster) {
                 model.revision = Revision(source: song, kind: .remaster)
             }
@@ -141,7 +148,9 @@ struct StudioView: View {
                     }
                     Text(song.draft.style).foregroundStyle(.secondary)
                     HStack(spacing: Margin.x3) {
-                        if let operation = song.operation {
+                        if song.edit != nil {
+                            Text(Localizations.Edit.badge)
+                        } else if let operation = song.operation {
                             Text(operation == .extend ? Localizations.Studio.extend : Localizations.Studio.remaster)
                         }
                         Text(String(format: "%d:%02d", song.draft.targetDuration / 60, song.draft.targetDuration % 60))

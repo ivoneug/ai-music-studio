@@ -4,9 +4,9 @@ import Foundation
 
 extension Draft {
 
-    func requestData(audioCodes: String? = nil) throws -> Data {
+    func requestData(audioCodes: String? = nil, caption: String? = nil) throws -> Data {
         let request = RequestDTO(
-            caption: instrumental ? "\(style), instrumental, no vocals" : style,
+            caption: caption ?? (instrumental ? "\(style), instrumental, no vocals" : style),
             lyrics: instrumental ? "[Instrumental]" : lyrics,
             duration: targetDuration,
             steps: steps,

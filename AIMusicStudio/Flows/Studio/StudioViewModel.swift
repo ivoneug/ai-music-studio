@@ -13,6 +13,8 @@ final class StudioViewModel: ObservableObject {
     @Published private var storedDraft = Draft()
     @Published private(set) var seed = SeedSelection()
     @Published var pendingDeletion: Song?
+    @Published var editSource: Song?
+    @Published private(set) var music: MusicAnalysis?
     @Published var revision: Revision?
     private var analysis: Task<[CGFloat], Error>?
     private let provider: StudioProviderProtocol
@@ -95,6 +97,69 @@ final class StudioViewModel: ObservableObject {
         revision = nil
     }
 
+    func prepareEditor(_ song: Song) async {
+        music = nil
+        provider.loadHistory(song)
+        if provider.state.playing, let current = provider.state.current {
+            provider.play(current)
+        }
+        do {
+            let result = try await MusicAnalysis.analyze(song.audio)
+            if Task.isCancelled == false {
+                music = result
+            }
+        } catch where Task.isCancelled == false {
+            provider.report(error)
+        } catch {
+            return
+        }
+    }
+
+    func reinterpret(_ edit: SectionEdit) {
+        guard let editSource, let music, edit.valid, edit.range.upperBound <= music.lastFrame else {
+            return
+        }
+        provider.reinterpret(editSource, edit: edit)
+    }
+
+    func audition(_ url: URL) {
+        provider.audition(.full(url))
+    }
+
+    func playSelection(_ range: Range<Int>) {
+        guard let editSource, let music, range.lowerBound >= 0, range.count >= SectionEdit.rate, range.upperBound <= music.lastFrame else {
+            return
+        }
+        provider.audition(.selection(editSource.audio, range))
+    }
+
+    func stopSelection() {
+        if case .selection = provider.state.previewing {
+            provider.audition(nil)
+        }
+    }
+
+    func apply(_ take: SectionTake, fade: Double, save: Bool) {
+        if save == false, provider.state.previewing == .full(take.preview) {
+            provider.audition(nil)
+            return
+        }
+        Task { @MainActor in
+            if await provider.apply(take, fade: fade, save: save), save {
+                closeEditor()
+            }
+        }
+    }
+
+    func closeEditor() {
+        guard provider.state.busy == false else {
+            return
+        }
+        provider.closeEditor()
+        editSource = nil
+        music = nil
+    }
+
     func install() {
         provider.install()
     }
@@ -171,7 +236,7 @@ final class StudioViewModel: ObservableObject {
         Timer.publish(every: 0.25, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                if self?.state.playing == true {
+                if self?.state.playing == true || self?.state.previewing != nil {
                     self?.provider.refresh()
                 }
             }

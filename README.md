@@ -50,6 +50,32 @@ To enter a seed from `0` to `4294967295` or roll the dice, unlock it first.
 The app uses the same value for `lm_seed` and `seed`. Older tracks without a saved seed use `42`.
 All generation settings stay locked until the run finishes or you cancel it.
 
+## Reinterpret
+
+In **Library** or **Favorites**, click **Reinterpret** on a track with saved musical codes.
+
+1. Drag the selection or either edge. Adjust **Start** and **Duration** in 40 ms steps.
+   **Nearest beat** snaps the active edge to the estimated grid. Click ▶ to hear the selection.
+2. Edit the prompt. The seed stays fixed until you change it. Use the dice for a random seed
+   or the reset button to restore the original seed without changing the prompt.
+3. **Reinterpret** generates one take with the original lyrics and quality. The history menu
+   restores the original prompt and seed or a previous take’s prompt, seed, selection and fade.
+4. Preview starts up to one second before the edit. The crossfade defaults to 80 ms at each
+   join. Set it to zero for a hard cut. Adjusting it requires no new generation.
+5. **Save as new track** keeps the selected mix. Closing discards temporary audio.
+   The settings history stays with the track. Reopen it and generate again to hear an unsaved take.
+
+For each frame, `mm-lm --reinterpret` keeps the source
+semantic token and generates seven acoustic tokens conditioned on it. This helps retain the
+musical phrasing, although individual notes and timbres can change. If the original codes
+are unavailable, the edit stops. The app verifies the semantic sequence before synthesis,
+renders the selection with a short section of the original as context, and crossfades inside
+the selection. The WAV samples outside the selection stay identical.
+
+**Extend** is unavailable on an edited version because regenerating from the original seed would lose
+the edit. **Remaster** resynthesizes the entire combined code sequence, including the original tail.
+It cannot reproduce the exact WAV crossfade.
+
 ## Performance
 
 One run on an M3 Pro with 18 GB of unified memory, using Standard quality and a fixed seed.
@@ -81,7 +107,8 @@ open AIMusicStudio.xcodeproj
 ```
 
 On the first run, `engine.sh` fetches pinned versions of the engine and GGML, applies
-[the progress patch](Scripts/progress.patch) and builds the command-line tools.
+the [progress](Scripts/progress.patch) and [Reinterpret](Scripts/reinterpret.patch) patches and builds the tools.
+Rerun it when updating an existing checkout so the bundled `mm-lm` supports `--reinterpret`.
 Run the **AIMusicStudio** scheme with ⌘R. Repeat the project generation step after adding
 or removing files or editing localizations.
 
@@ -94,9 +121,10 @@ xcodebuild -project AIMusicStudio.xcodeproj -scheme AIMusicStudio \
   -derivedDataPath ~/Library/Developer/Xcode/DerivedData/AIMusicStudio-agent test
 ```
 
-To include the end-to-end test, install the model and prefix the `xcodebuild` command with
-`TEST_RUNNER_STUDIO_RENDER=1`. The test generates a track in a temporary directory, extends it,
-remasters the original and compares the musical codes. It is skipped by default.
+To include the end-to-end tests, install the model and prefix the `xcodebuild` command with
+`TEST_RUNNER_STUDIO_RENDER=1`. The tests run in a temporary directory and cover
+extension, remastering, section generation, preview and preservation of the untouched WAV samples.
+They are skipped by default.
 
 ## Architecture
 

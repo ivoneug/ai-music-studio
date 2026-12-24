@@ -12,6 +12,7 @@ struct Song: Codable, Identifiable, Equatable {
     var favorite = false
     var sourceID: UUID?
     var operation: Revision.Kind?
+    var edit: SectionEdit?
 
     var replay: URL {
         audio.deletingPathExtension().appendingPathExtension("json")

@@ -55,11 +55,29 @@ extension LibraryRepository: LibraryRepositoryProtocol {
 extension LibraryRepositoryProtocol {
 
     func codes(for song: Song) async throws -> String {
-        let data = try Data(contentsOf: song.replay)
+        try await codes(at: song.replay, seed: song.draft.resolvedSeed)
+    }
+
+    func history(for song: Song) throws -> [SectionEdit] {
+        let url = song.audio.deletingLastPathComponent().appending(path: "history.json")
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return song.edit.map { [$0] } ?? []
+        }
+        let edits = try JSONDecoder().decode([SectionEdit].self, from: Data(contentsOf: url))
+        return edits.filter(\.valid)
+    }
+
+    func saveHistory(_ edits: [SectionEdit], for song: Song) throws {
+        let url = song.audio.deletingLastPathComponent().appending(path: "history.json")
+        try JSONEncoder().encode(edits).write(to: url, options: .atomic)
+    }
+
+    func codes(at url: URL, seed: UInt32) async throws -> String {
+        let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let replay = try decoder.decode(ReplayDTO.self, from: data)
-        guard replay.seed == song.draft.resolvedSeed, replay.lmSeed == song.draft.resolvedSeed,
+        guard replay.seed == seed, replay.lmSeed == seed,
               replay.audioCodes.isEmpty == false else {
             throw CocoaError(.fileReadCorruptFile)
         }

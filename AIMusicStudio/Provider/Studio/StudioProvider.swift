@@ -8,30 +8,34 @@ final class StudioProvider {
     // MARK: - Properties
     private let process: ProcessServiceProtocol
     private let models: ModelServiceProtocol
-    private let player: PlayerServiceProtocol
-    private let library: LibraryRepositoryProtocol
-    private let changes = PassthroughSubject<Void, Never>()
+    let player: PlayerServiceProtocol
+    let library: LibraryRepositoryProtocol
+    let changes = PassthroughSubject<Void, Never>()
     private var handle: ProcessHandle?
     private var installation: Task<Void, Never>?
     private var sample: (RenderProgress, Date)?
-    private(set) var state = StudioState()
+    var state = StudioState()
+    var previewTask: Task<Void, Never>?
+    let previewPlayer: PlayerServiceProtocol
 
     // MARK: - Init/Deinit
     init(
         process: ProcessServiceProtocol,
         models: ModelServiceProtocol,
         player: PlayerServiceProtocol,
-        library: LibraryRepositoryProtocol
+        library: LibraryRepositoryProtocol,
+        previewPlayer: PlayerServiceProtocol = PlayerService()
     ) {
         self.process = process
         self.models = models
         self.player = player
         self.library = library
+        self.previewPlayer = previewPlayer
     }
 
-    // MARK: - Private methods
+    // MARK: - Internal methods
     @MainActor
-    private func start(_ label: String) {
+    func start(_ label: String) {
         state.failure = nil
         state.busy = true
         state.status = label
@@ -42,7 +46,7 @@ final class StudioProvider {
     }
 
     @MainActor
-    private func finish() {
+    func finish() {
         handle = nil
         installation = nil
         state.busy = false
@@ -54,6 +58,7 @@ final class StudioProvider {
         changes.send()
     }
 
+    // MARK: - Private methods
     @MainActor
     private func update(_ progress: RenderProgress) {
         if let (first, date) = sample, first.phase == progress.phase {
@@ -99,14 +104,35 @@ final class StudioProvider {
             }
         }
         try song.draft.requestData(audioCodes: codes).write(to: input, options: .atomic)
-        let context = song.draft.context
+        guard try await runEngine("mm-synth", input: input, output: song.audio, context: song.draft.context) else {
+            return
+        }
+        try publish(song)
+        saved = true
+    }
+
+    // MARK: - Internal methods
+    @MainActor
+    func publish(_ song: Song) throws {
+        try library.save(song)
+        try player.load(song.audio)
+        state.songs.insert(song, at: 0)
+        state.current = song
+        refresh()
+    }
+
+    @MainActor
+    func runEngine(_ tool: String, input: URL, output: URL, context: String) async throws -> Bool {
+        guard state.cancelling == false else {
+            return false
+        }
         let command = Command(
-            executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/mm-synth"),
-            arguments: [
+            executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/\(tool)"),
+            arguments: (tool == "mm-lm" ? ["--reinterpret"] : []) + [
                 "--models", StudioPaths.models.path,
                 "--request", input.path,
                 "--max-seq", context,
-                "--out", song.audio.path
+                "--out", output.path
             ]
         )
         let (output, child) = process.stream(command)
@@ -123,21 +149,17 @@ final class StudioProvider {
                     }
                 }
             case .exit(let status):
-                guard child.isCancelled == false else {
-                    return
+                guard child.isCancelled == false, state.cancelling == false else {
+                    return false
                 }
                 guard status == 0 else {
                     state.failure = Localizations.Error.engineOff(Int(status), String(last.suffix(300)))
-                    return
+                    return false
                 }
-                try player.load(song.audio)
-                try library.save(song)
-                saved = true
-                state.songs.insert(song, at: 0)
-                state.current = song
-                refresh()
+                return true
             }
         }
+        return false
     }
 
 }
@@ -295,6 +317,10 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     func refresh() {
+        state.previewTime = previewPlayer.position
+        if previewTask == nil, previewPlayer.playing == false {
+            state.previewing = nil
+        }
         state.position = player.position
         state.duration = player.duration
         state.playing = player.playing

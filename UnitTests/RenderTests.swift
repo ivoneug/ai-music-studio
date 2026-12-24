@@ -60,6 +60,69 @@ final class RenderTests: XCTestCase {
     }
 
     @MainActor
+    func testReinterpretSection() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STUDIO_RENDER"] == "1")
+        let repository = LibraryRepository()
+        let provider = StudioProvider(process: ProcessService(), models: ModelService(), player: PlayerService(), library: repository)
+        provider.activate()
+        try XCTSkipUnless(provider.state.ready)
+        var draft = Draft()
+        draft.style = "Synthwave, 118 BPM"
+        draft.steps = 12
+        draft.duration = 4
+        draft.seed = 74
+        let existing = provider.state.songs
+        defer {
+            provider.closeEditor()
+            for song in provider.state.songs where existing.contains(song) == false {
+                try? FileManager.default.removeItem(at: song.audio.deletingLastPathComponent())
+            }
+        }
+        _ = await render(provider) {
+            provider.generate(draft)
+        }
+        let source = try XCTUnwrap(provider.state.current)
+        let edit = SectionEdit(range: 25..<75, prompt: "Warm analog pads, 118 BPM", seed: 126, fade: 0.4)
+        _ = await render(provider) {
+            provider.reinterpret(source, edit: edit)
+        }
+        XCTAssertEqual(provider.state.takes.map(\.edit.seed), [126])
+        let take = try XCTUnwrap(provider.state.takes.first)
+        let previewed = await provider.apply(take, fade: 0.3, save: false)
+        XCTAssertTrue(previewed)
+        let saved = await provider.apply(take, fade: 0.3, save: true)
+        XCTAssertTrue(saved)
+        let version = try XCTUnwrap(provider.state.current)
+        XCTAssertEqual(version.sourceID, source.id)
+        XCTAssertEqual(version.edit?.fade, 0.3)
+        let original = try Data(contentsOf: source.audio)
+        let edited = try Data(contentsOf: version.audio)
+        XCTAssertNotEqual(original, edited)
+        XCTAssertEqual(original.count, edited.count)
+        XCTAssertEqual(original.prefix(44 + 44100 * 4), edited.prefix(44 + 44100 * 4))
+        XCTAssertEqual(original.dropFirst(44 + 44100 * 3 * 4), edited.dropFirst(44 + 44100 * 3 * 4))
+        let codes = try await repository.codes(for: source)
+        let updated = try await repository.codes(for: version)
+        let before = codes.split(separator: ",")
+        let after = updated.split(separator: ",")
+        XCTAssertEqual(before.count, after.count)
+        XCTAssertEqual(before.prefix(26 * 8), after.prefix(26 * 8))
+        XCTAssertEqual(before.dropFirst(76 * 8), after.dropFirst(76 * 8))
+        for index in stride(from: 0, to: min(before.count, after.count), by: 8) {
+            XCTAssertEqual(before[index], after[index])
+        }
+        for offset in 1...7 {
+            let changed = stride(from: offset, to: 76 * 8, by: 8).contains { before[$0] != after[$0] }
+            XCTAssertTrue(changed)
+        }
+        XCTAssertNotEqual(codes, updated)
+        XCTAssertFalse(Revision(source: version, kind: .extend).valid)
+        provider.closeEditor()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: take.folder.path))
+        XCTAssertTrue(try repository.songs().contains(version))
+    }
+
+    @MainActor
     private func render(_ provider: StudioProvider, start: () -> Void) async -> Set<RenderProgress.Phase> {
         let completion = expectation(description: "Render finished")
         var stages = Set<RenderProgress.Phase>()
