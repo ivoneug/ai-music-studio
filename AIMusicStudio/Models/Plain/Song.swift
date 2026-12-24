@@ -10,6 +10,12 @@ struct Song: Codable, Identifiable, Equatable {
     let title: String
     let draft: Draft
     var favorite = false
+    var sourceID: UUID?
+    var operation: Revision.Kind?
+
+    var replay: URL {
+        audio.deletingPathExtension().appendingPathExtension("json")
+    }
 
     // MARK: - Computed properties
     var audio: URL {
@@ -31,6 +37,12 @@ struct Draft: Codable, Equatable {
     var instrumental = true
     var duration = 15
     var steps = 30
+    var seed: UInt32?
+
+    // Versions before seed controls used the CLI default for both generators.
+    var resolvedSeed: UInt32 {
+        seed ?? 42
+    }
 
     // MARK: - Computed properties
     var isValid: Bool {
@@ -59,7 +71,9 @@ struct Draft: Codable, Equatable {
 
 enum StudioPaths {
     static let base = URL.applicationSupportDirectory.appending(path: "AIMusicStudio")
-    static let library = base.appending(path: "Library")
+    static let library = AppInfo.isRunningTests
+        ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        : base.appending(path: "Library")
     static let models = base.appending(path: "Models")
 }
 

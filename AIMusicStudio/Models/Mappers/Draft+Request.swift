@@ -4,12 +4,15 @@ import Foundation
 
 extension Draft {
 
-    func requestData() throws -> Data {
+    func requestData(audioCodes: String? = nil) throws -> Data {
         let request = RequestDTO(
             caption: instrumental ? "\(style), instrumental, no vocals" : style,
             lyrics: instrumental ? "[Instrumental]" : lyrics,
             duration: targetDuration,
-            steps: steps
+            steps: steps,
+            seed: resolvedSeed,
+            lmSeed: resolvedSeed,
+            audioCodes: audioCodes
         )
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase

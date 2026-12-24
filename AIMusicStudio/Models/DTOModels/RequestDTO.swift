@@ -7,5 +7,8 @@ struct RequestDTO: Encodable {
     let lyrics: String
     let duration: Int
     let steps: Int
+    let seed: UInt32
+    let lmSeed: UInt32
+    let audioCodes: String?
     let outputFormat = "wav16"
 }
