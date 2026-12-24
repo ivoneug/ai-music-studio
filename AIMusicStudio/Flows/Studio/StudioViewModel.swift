@@ -10,11 +10,26 @@ final class StudioViewModel: ObservableObject {
     // MARK: - Properties
     @Published private(set) var state = StudioState()
     @Published private(set) var peaks: [CGFloat] = []
-    @Published var draft = Draft()
+    @Published private var storedDraft = Draft()
+    @Published private(set) var seed = SeedSelection()
+    @Published var revision: Revision?
     private var analysis: Task<[CGFloat], Error>?
     private let provider: StudioProviderProtocol
     private let navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>
     private var cancellables = Set<AnyCancellable>()
+
+    // MARK: - Computed properties
+    var draft: Draft {
+        get {
+            storedDraft
+        }
+        set {
+            guard provider.state.busy == false else {
+                return
+            }
+            storedDraft = newValue
+        }
+    }
 
     // MARK: - Init/Deinit
     init(provider: StudioProviderProtocol, navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>) {
@@ -31,12 +46,52 @@ final class StudioViewModel: ObservableObject {
     }
 
     func reuse(_ song: Song) {
+        guard provider.state.busy == false else {
+            return
+        }
         draft = song.draft
+        var restored = SeedSelection()
+        restored.enter(String(song.draft.resolvedSeed))
+        restored.toggle()
+        seed = restored
         open(.create)
     }
 
     func generate() {
+        guard draft.isValid, provider.state.ready, provider.state.busy == false, let value = seed.next() else {
+            return
+        }
+        draft.seed = value
         provider.generate(draft)
+    }
+
+    func enterSeed(_ value: String) {
+        guard provider.state.busy == false else {
+            return
+        }
+        seed.enter(value)
+    }
+
+    func rollSeed() {
+        guard provider.state.busy == false else {
+            return
+        }
+        seed.roll()
+    }
+
+    func toggleSeed() {
+        guard provider.state.busy == false else {
+            return
+        }
+        seed.toggle()
+    }
+
+    func revise(_ selection: Revision) {
+        guard selection.valid, provider.state.ready, provider.state.busy == false else {
+            return
+        }
+        provider.revise(selection)
+        revision = nil
     }
 
     func install() {

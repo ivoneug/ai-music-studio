@@ -4,57 +4,40 @@ import SwiftUI
 
 struct CreateView: View {
 
+    // MARK: - Nested types
+    private enum Field: Hashable {
+        case title
+        case style
+        case lyrics
+        case seed
+    }
+
     // MARK: - Properties
+    @FocusState private var focusedField: Field?
     @ObservedObject var model: StudioViewModel
 
     // MARK: - Layout
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Margin.x10) {
-                TextField(Localizations.Studio.title, text: $model.draft.title)
-                    .font(.title2.weight(.semibold))
-                    .textFieldStyle(.plain)
-                VStack(alignment: .leading, spacing: Margin.x4) {
-                    Text(Localizations.Studio.style).font(.headline)
-                    editor($model.draft.style, placeholder: Localizations.Studio.example, height: 96)
-                }
-                VStack(alignment: .leading, spacing: Margin.x4) {
-                    HStack {
-                        Text(Localizations.Studio.lyrics).font(.headline)
-                        Spacer()
-                        Toggle(Localizations.Studio.instrumental, isOn: $model.draft.instrumental)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                    }
-                    if model.draft.instrumental == false {
-                        editor($model.draft.lyrics, placeholder: Localizations.Studio.verse, height: 156)
-                    }
-                }
-                Grid(alignment: .leading, horizontalSpacing: Margin.x10, verticalSpacing: Margin.x7) {
-                    GridRow {
-                        Text(Localizations.Studio.duration)
-                        DurationView(seconds: $model.draft.duration)
-                    }
-                    GridRow {
-                        Text(Localizations.Studio.quality)
-                        Picker(Localizations.Studio.quality, selection: $model.draft.steps) {
-                            Text(Localizations.Studio.fast).tag(12)
-                            Text(Localizations.Studio.standard).tag(30)
-                            Text(Localizations.Studio.high).tag(60)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                    }
-                }
+        GeometryReader { geometry in
+            ScrollView {
+                form
+                    .frame(minHeight: geometry.size.height, alignment: .top)
+                    .background(dismissArea)
             }
-            .frame(maxWidth: 760)
-            .padding(Margin.x16)
-            .frame(maxWidth: .infinity)
+        }
+        .onExitCommand {
+            focusedField = nil
+        }
+        .onChange(of: model.state.busy) { _, busy in
+            if busy {
+                focusedField = nil
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: .zero) {
             if model.state.busy == false {
                 generateButton
                     .padding(.vertical, Margin.x8)
+                    .background(dismissArea)
                     .background(.bar)
                     .overlay(alignment: .top) {
                         Divider()
@@ -63,8 +46,109 @@ struct CreateView: View {
         }
     }
 
+    private var dismissArea: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture {
+                focusedField = nil
+            }
+            .accessibilityHidden(true)
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: Margin.x10) {
+            TextField(Localizations.Studio.title, text: $model.draft.title)
+                .font(.title2.weight(.semibold))
+                .textFieldStyle(.plain)
+                .focused($focusedField, equals: .title)
+                .disabled(model.state.busy)
+            VStack(alignment: .leading, spacing: Margin.x4) {
+                Text(Localizations.Studio.style).font(.headline)
+                editor($model.draft.style, field: .style, placeholder: Localizations.Studio.example, height: 96)
+            }
+            VStack(alignment: .leading, spacing: Margin.x4) {
+                HStack {
+                    Text(Localizations.Studio.lyrics).font(.headline)
+                    Spacer()
+                    Toggle(Localizations.Studio.instrumental, isOn: $model.draft.instrumental)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .disabled(model.state.busy)
+                }
+                if model.draft.instrumental == false {
+                    editor($model.draft.lyrics, field: .lyrics, placeholder: Localizations.Studio.verse, height: 156)
+                }
+            }
+            Grid(alignment: .leading, horizontalSpacing: Margin.x10, verticalSpacing: Margin.x7) {
+                GridRow {
+                    Text(Localizations.Studio.duration)
+                    DurationView(seconds: $model.draft.duration)
+                }
+                GridRow {
+                    Text(Localizations.Studio.quality)
+                    Picker(Localizations.Studio.quality, selection: $model.draft.steps) {
+                        Text(Localizations.Studio.fast).tag(12)
+                        Text(Localizations.Studio.standard).tag(30)
+                        Text(Localizations.Studio.high).tag(60)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                GridRow {
+                    Text(Localizations.Studio.seed)
+                    seedControls
+                }
+            }
+            .disabled(model.state.busy)
+        }
+        .frame(maxWidth: 760)
+        .padding(Margin.x16)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var seedControls: some View {
+        VStack(alignment: .leading, spacing: Margin.x3) {
+            HStack(spacing: Margin.x5) {
+                TextField(Localizations.Studio.seed, text: Binding(get: { model.seed.text }, set: model.enterSeed))
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focusedField, equals: .seed)
+                    .monospacedDigit()
+                    .frame(width: Margin.x(62))
+                    .disabled(model.seed.locked)
+                Button {
+                    focusedField = nil
+                    model.rollSeed()
+                } label: {
+                    Image(systemName: "dice")
+                }
+                .disabled(model.seed.locked)
+                .accessibilityLabel(Localizations.Studio.roll)
+                .help(Localizations.Studio.roll)
+                Button {
+                    focusedField = nil
+                    model.toggleSeed()
+                } label: {
+                    Image(systemName: model.seed.locked ? "lock.fill" : "lock.open")
+                }
+                .accessibilityLabel(model.seed.locked ? Localizations.Studio.unlock : Localizations.Studio.lock)
+                .help(model.seed.locked ? Localizations.Studio.unlock : Localizations.Studio.lock)
+                .disabled(model.seed.value == nil)
+                Text(model.seed.locked ? Localizations.Studio.locked : Localizations.Studio.random)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            if model.seed.value == nil {
+                Text(Localizations.Studio.invalidSeed)
+                    .font(.caption)
+                    .foregroundStyle(Colors.failure.color)
+            }
+        }
+    }
+
     private var generateButton: some View {
         Button {
+            focusedField = nil
             if model.state.ready {
                 model.generate()
             } else {
@@ -79,24 +163,36 @@ struct CreateView: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .frame(maxWidth: .infinity)
-        .disabled(model.state.ready && model.draft.isValid == false)
+        .disabled(model.state.ready && (model.draft.isValid == false || model.seed.value == nil))
     }
 
-    private func editor(_ text: Binding<String>, placeholder: String, height: CGFloat) -> some View {
-        TextEditor(text: text)
-            .font(.body)
-            .scrollContentBackground(.hidden)
-            .frame(height: height)
-            .overlay(alignment: .topLeading) {
-                if text.wrappedValue.isEmpty {
-                    Text(placeholder)
-                        .foregroundStyle(.tertiary)
+    private func editor(_ text: Binding<String>, field: Field, placeholder: String, height: CGFloat) -> some View {
+        Group {
+            if model.state.busy {
+                ScrollView {
+                    Text(verbatim: text.wrappedValue)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Margin.x3)
-                        .allowsHitTesting(false)
                 }
+            } else {
+                TextEditor(text: text)
+                    .focused($focusedField, equals: field)
+                    .scrollContentBackground(.hidden)
             }
-            .padding(Margin.x6)
-            .background(Colors.cardBackground.color, in: RoundedRectangle(cornerRadius: Margin.x6))
+        }
+        .font(.body)
+        .frame(height: height)
+        .overlay(alignment: .topLeading) {
+            if text.wrappedValue.isEmpty {
+                Text(placeholder)
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, Margin.x3)
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(Margin.x6)
+        .background(Colors.cardBackground.color, in: RoundedRectangle(cornerRadius: Margin.x6))
     }
 
 }
