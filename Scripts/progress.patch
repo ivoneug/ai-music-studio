@@ -1,0 +1,40 @@
+diff --git a/src/pipeline.cpp b/src/pipeline.cpp
+index b154d63..51d08d6 100644
+--- a/src/pipeline.cpp
++++ b/src/pipeline.cpp
+@@ -1,3 +1,11 @@
++#include <cstdio>
++#include <mach/mach.h>
++static void studio_progress(const char *stage, int done, int total) {
++    task_vm_info_data_t vm{};
++    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
++    task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &count);
++    fprintf(stderr, "[Studio] %s %d %d %llu\n", stage, done, total, (unsigned long long)vm.phys_footprint);
++}
+ // pipeline.cpp: full MiniMax Music 3 pipeline, text to stereo float
+ //
+ // Stages, mirroring the diffusers modular pipeline:
+@@ -552,6 +560,7 @@ static PipelineStatus ar_stage(MM3Pipeline *                     p,
+             }
+         }
+ 
++        if (frame_index % 10 == 0) studio_progress("compose", frame_index, max_frames);
+         if ((frame_index % 100) == 0) {
+             fprintf(stderr, "[AR] Frame %d/%d\n", frame_index, max_frames);
+         }
+@@ -817,6 +826,7 @@ PipelineStatus pipeline_generate(MM3Pipeline *                     p,
+                         }
+                     }
+                 }
++                studio_progress("render", (int)k * steps + i + 1, (int)chunk_starts.size() * steps);
+                 if (dump_win) {
+                     char name[64];
+                     snprintf(name, sizeof(name), "dit_step%d_vt_cond", i);
+@@ -878,6 +888,7 @@ PipelineStatus pipeline_generate(MM3Pipeline *                     p,
+                     }
+                 }
+                 std::vector<float> wav;
++                studio_progress("decode", (int)k, (int)latent_chunks[j].size());
+                 if (!vae->decode(chan, T_lat, wav)) {
+                     return PIPELINE_FAILED;
+                 }
