@@ -1,35 +1,89 @@
 # AI Music Studio
 
-Нативное macOS-приложение для генерации музыки MiniMax Music 3 на Apple Silicon. Требуется macOS 14 или новее. SwiftUI и Combine управляют окном, AVFoundation воспроизводит WAV. Встроенный процесс [minimaxmusic.cpp](https://github.com/ServeurpersoCom/minimaxmusic.cpp) работает через GGML и Metal. Генерация обходится без сервера.
+**English** · [Русский](README.ru.md)
 
-## Первый запуск
+A native macOS app for generating music locally with MiniMax Music 3 on Apple Silicon.
+Describe a sound, try a few short drafts, then turn your favorite into a full-length track
+and export it as a WAV file. Once the model is installed, you can work offline.
 
-В разделе Create опиши музыку, выбери длительность и качество. Для вокала отключи Instrumental и введи слова с тегами [Verse] и [Chorus] на отдельных строках. Режим Instrumental передаёт подсказку модели и не гарантирует полное отсутствие голоса. Ползунок и пошаговый регулятор задают длительность от 4 секунд до 5 минут. В меню времени доступны готовые значения и Auto с пределом 5 минут. Модель может завершить трек раньше. В режиме Fast выполняется 12 шагов на окно, Standard использует 30, High использует 60.
+## Features
 
-Модель устанавливается из окна приложения или через `./Scripts/models.sh`. Установка проверяет SHA-256 каждого файла. [Веса GGUF](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) занимают 9,97 ГБ и распространяются отдельно по [лицензии MiniMax](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE). После установки сеть для генерации не нужна. Файлы хранятся в `~/Library/Application Support/AIMusicStudio/`, веса в Models, аудио и запросы с текстами в Library. Не запускай установку в приложении и скрипте одновременно.
+- **Songs and instrumentals.** Describe the genre, tempo, instruments and mood. For vocals,
+  turn off **Instrumental** and add lyrics with `[Verse]` and `[Chorus]` on separate lines.
+  Instrumental mode is a hint to the model, so you may still hear vocals.
+- **Target length** from 4 seconds to 5 minutes. Pick a preset, adjust the slider or use
+  **Auto** to let the model decide within the five-minute limit. A track can end early.
+- **Three quality levels.** Fast, Standard and High use 12, 30 and 60 synthesis steps
+  per window, respectively.
+- **Local library.** Play tracks, mark favorites, reuse settings and export WAV files.
+  Each extension or remaster gets its own entry, so you can compare it with the original.
 
-## Черновик и финальная версия
+## First run
 
-1. Введи полный текст песни и описание, выбери Fast и короткий фрагмент. При открытом замке каждый запуск получает новый seed. На экране остаётся число последнего запуска.
-2. Закрой замок, чтобы повторять этот вариант. При закрытом замке кубик и ручной ввод недоступны. Чтобы изменить seed, открой замок, выбери число кубиком или введи его вручную. Во время генерации настройки заблокированы до завершения или отмены. Допустимы целые числа от 0 до 4294967295. Кнопка повторного использования настроек в библиотеке восстанавливает и фиксирует seed трека.
-3. В библиотеке выбери Extend для более длинной версии с теми же словами, описанием и seed. Можно сразу выбрать Standard или High. Движок заново генерирует композицию с увеличенным лимитом. Точное совпадение WAV и достижение лимита не гарантируются.
-4. Remaster оставляет длину и музыкальные коды из track.json, меняя качество синтеза. Доступны только более высокие режимы. Без сохранённых кодов приложение сообщит об ошибке.
+You need a Mac with Apple Silicon and macOS 14 or later. To build the app from source,
+follow the [build instructions](#building).
 
-Обе команды сохраняют отдельный результат. Для старых записей используется прежнее значение seed 42. Число задаёт одновременно lm_seed и seed.
+Click **Download model** in the app or run `./Scripts/models.sh` from the repository root.
+Use one installer at a time. Both verify each file against its SHA-256 checksum.
 
-## Сборка
+The [GGUF weights](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) take up 9.97 GB
+and are distributed separately under the [MiniMax license](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE).
+The app stores everything under `~/Library/Application Support/AIMusicStudio/`.
+`Models/` holds the weights. `Library/` holds the audio and generation requests, including prompts and lyrics.
 
-Нужны Xcode с Metal Toolchain, Git, CMake, XcodeGen, SwiftGen и SwiftLint. Настройки подписи в Scripts/project.env. Первый запуск engine.sh загружает закреплённые версии движка и GGML. Изменения телеметрии применяются из Scripts/progress.patch.
+## From draft to final track
+
+1. In **Create**, enter your prompt and full lyrics. Try 15 seconds on **Fast**.
+   Leave the seed unlocked to get a new variation with each run.
+2. When you like a take, lock the displayed seed. To return to an older take, choose
+   **Use these settings** in the library. This restores the settings and locks the seed.
+3. For a longer song, choose **Extend** and increase the target length. You can also raise
+   the quality. The engine composes the track again with the same prompt, lyrics and seed.
+   The opening may sound different from the draft.
+4. If you like the arrangement and length, choose **Remaster** to render the saved musical
+   codes from `track.json` at a higher quality. This requires the original codes and a quality
+   level above the current one.
+
+To enter a seed from `0` to `4294967295` or roll the dice, unlock it first.
+The app uses the same value for `lm_seed` and `seed`. Older tracks without a saved seed use `42`.
+All generation settings stay locked until the run finishes or you cancel it.
+
+## Performance
+
+One run on an M3 Pro with 18 GB of unified memory, using Standard quality and a fixed seed.
+
+| Target length | Elapsed time | Peak process memory |
+| --- | --- | --- |
+| 15 s | 3 min 32 s | 8.59 GB |
+| 30 s | 7 min 14 s | 8.71 GB |
+| 60 s | 16 min 12 s | 8.94 GB |
+
+The table covers the entire `mm-synth` run. The app estimates time remaining for the current
+stage only. Longer tracks and High quality were outside this benchmark.
+
+Run `./Scripts/benchmark.sh` with the model installed to repeat the three runs in sequence.
+It checks the WAV files with Python 3, measures peak memory footprint with `/usr/bin/time -l`
+and leaves logs and audio in `build/benchmark.*`.
+
+## Building
+
+You need Xcode with the Metal Toolchain, Git, CMake, [XcodeGen](https://github.com/yonaskolb/XcodeGen),
+[SwiftGen](https://github.com/SwiftGen/SwiftGen) and [SwiftLint](https://github.com/realm/SwiftLint).
+Set `DEVELOPMENT_TEAM_ID` in [Scripts/project.env](Scripts/project.env) for your signing team.
 
 ```bash
+brew install cmake xcodegen swiftgen swiftlint
 ./Scripts/engine.sh
 (cd Scripts && ./generateProject.sh)
 open AIMusicStudio.xcodeproj
 ```
 
-Выбери AIMusicStudio и запусти через ⌘R. Повтори генерацию проекта после изменения набора файлов или локализаций. Команды для консольной сборки и правила архитектуры собраны в AGENTS.md.
+On the first run, `engine.sh` fetches pinned versions of the engine and GGML, applies
+[the progress patch](Scripts/progress.patch) and builds the command-line tools.
+Run the **AIMusicStudio** scheme with ⌘R. Repeat the project generation step after adding
+or removing files or editing localizations.
 
-## Проверки
+### Tests
 
 ```bash
 swiftlint
@@ -38,16 +92,15 @@ xcodebuild -project AIMusicStudio.xcodeproj -scheme AIMusicStudio \
   -derivedDataPath ~/Library/Developer/Xcode/DerivedData/AIMusicStudio-agent test
 ```
 
-Для сквозного теста с установленной моделью добавь `TEST_RUNNER_STUDIO_RENDER=1` перед командой xcodebuild. Он создаёт временный трек через StudioProvider, продлевает его, делает ремастер оригинала и сравнивает музыкальные коды. Тестовые файлы находятся во временной папке. Обычный запуск пропускает этот тест.
+To include the end-to-end test, install the model and prefix the `xcodebuild` command with
+`TEST_RUNNER_STUDIO_RENDER=1`. The test generates a track in a temporary directory, extends it,
+remasters the original and compares the musical codes. It is skipped by default.
 
-## Замеры
+## Architecture
 
-`./Scripts/benchmark.sh` выполняет три последовательных рендера через CLI и проверяет WAV с помощью Python 3. Логи и WAV остаются в build/benchmark.*. На M3 Pro с 18 ГБ при 30 шагах и фиксированном seed получили следующие результаты за один прогон.
+SwiftUI and AppKit handle the interface, Combine delivers state updates and AVFoundation plays audio.
+The app runs [minimaxmusic.cpp](https://github.com/ServeurpersoCom/minimaxmusic.cpp) as a local
+process using GGML and Metal. No HTTP server is required.
 
-| Цель | Время | Пик памяти процесса, ГБ |
-| --- | --- | --- |
-| 15 с | 3 мин 32 с | 8,59 |
-| 30 с | 7 мин 14 с | 8,71 |
-| 60 с | 16 мин 12 с | 8,94 |
-
-Время относится ко всему запуску mm-synth. Память измерена по peak memory footprint из /usr/bin/time -l. Оценка в приложении рассчитывается по счётчикам текущего этапа. Более длинные треки и High не проходили эти замеры.
+Views call view models, which delegate to providers backed by core services and repositories.
+See [AGENTS.md](AGENTS.md) for the project conventions (in Russian).
