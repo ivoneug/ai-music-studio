@@ -6,6 +6,7 @@ struct DurationView: View {
 
     // MARK: - Properties
     @Binding var seconds: Int
+    var minimum = Draft.durations.lowerBound
 
     // MARK: - Computed properties
     private var selected: Int {
@@ -23,21 +24,24 @@ struct DurationView: View {
     // MARK: - Layout
     var body: some View {
         HStack(spacing: Margin.x5) {
-            Slider(value: position, in: Double(Draft.durations.lowerBound)...Double(Draft.durations.upperBound)) {
+            Slider(value: position, in: Double(min(minimum, Draft.durations.upperBound - 1))...Double(Draft.durations.upperBound)) {
                 Text(Localizations.Studio.duration)
             }
+            .disabled(minimum == Draft.durations.upperBound)
             .labelsHidden()
             .accessibilityValue(displayTime)
             .frame(minWidth: Margin.x(52), maxWidth: Margin.x(130))
             Menu {
-                ForEach(Draft.presets, id: \.self) { preset in
+                ForEach(Draft.presets.filter { $0 >= minimum }, id: \.self) { preset in
                     Button(time(preset)) {
                         seconds = preset
                     }
                 }
-                Divider()
-                Button(Localizations.Studio.auto) {
-                    seconds = 0
+                if minimum == Draft.durations.lowerBound {
+                    Divider()
+                    Button(Localizations.Studio.auto) {
+                        seconds = 0
+                    }
                 }
             } label: {
                 Text(displayTime)
@@ -45,8 +49,12 @@ struct DurationView: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            Stepper(Localizations.Studio.duration, value: Binding(get: { selected }, set: { seconds = $0 }), in: Draft.durations)
-                .labelsHidden()
+            Stepper(
+                Localizations.Studio.duration,
+                value: Binding(get: { selected }, set: { seconds = $0 }),
+                in: minimum...Draft.durations.upperBound
+            )
+            .labelsHidden()
         }
     }
 

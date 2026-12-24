@@ -27,6 +27,9 @@ struct StudioView: View {
                 }
                 StudioFooter(model: model)
             }
+            .sheet(item: $model.revision) { selection in
+                RevisionView(selection: selection, submit: model.revise)
+            }
             .navigationTitle(section.label)
             .toolbar {
                 if #available(macOS 26.0, *) {
@@ -93,6 +96,22 @@ struct StudioView: View {
         .formStyle(.grouped)
     }
 
+    private func revisionButtons(_ song: Song) -> some View {
+        HStack(spacing: Margin.x4) {
+            Button(Localizations.Studio.extend) {
+                model.revision = Revision(source: song, kind: .extend)
+            }
+            .disabled(song.draft.targetDuration >= Draft.durations.upperBound)
+            Button(Localizations.Studio.remaster) {
+                model.revision = Revision(source: song, kind: .remaster)
+            }
+            .disabled(song.draft.steps >= 60)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(model.state.busy || model.state.ready == false)
+    }
+
     private func library(_ songs: [Song], empty: String) -> some View {
         List(songs) { song in
             HStack(spacing: Margin.x6) {
@@ -104,12 +123,30 @@ struct StudioView: View {
                 }
                 .help(Localizations.Studio.play)
                 VStack(alignment: .leading) {
-                    Text(song.title).font(.headline)
+                    HStack {
+                        Text(song.title).font(.headline)
+                        Text(song.date, style: .date)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Text(song.draft.style).foregroundStyle(.secondary)
+                    HStack(spacing: Margin.x3) {
+                        if let operation = song.operation {
+                            Text(operation == .extend ? Localizations.Studio.extend : Localizations.Studio.remaster)
+                        }
+                        Text(String(format: "%d:%02d", song.draft.targetDuration / 60, song.draft.targetDuration % 60))
+                        Text(song.draft.qualityTitle)
+                        Text("\(Localizations.Studio.seed) \(String(song.draft.resolvedSeed))")
+                            .textSelection(.enabled)
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 Spacer()
-                Text(song.date, style: .date).foregroundStyle(.secondary)
+                revisionButtons(song)
+                    .fixedSize()
+                    .layoutPriority(1)
                 Button {
                     model.favorite(song)
                 } label: {
@@ -121,6 +158,7 @@ struct StudioView: View {
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }
+                .disabled(model.state.busy)
                 .help(Localizations.Studio.reuse)
                 Button {
                     model.export(song)
