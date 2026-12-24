@@ -136,7 +136,7 @@ final class RevisionTests: XCTestCase {
 
 }
 
-private struct OfflineModels: ModelServiceProtocol {
+struct OfflineModels: ModelServiceProtocol {
     let ready = false
 
     func install(update: @escaping @Sendable (Int, Int) async -> Void) async throws {}

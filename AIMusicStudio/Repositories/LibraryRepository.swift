@@ -6,9 +6,18 @@ protocol LibraryRepositoryProtocol {
     func songs() throws -> [Song]
     func codes(for song: Song) async throws -> String
     func save(_ song: Song) throws
+    func trash(_ song: Song) throws
 }
 
 final class LibraryRepository {
+
+    private let moveToTrash: (URL) throws -> Void
+
+    init(moveToTrash: @escaping (URL) throws -> Void = { url in
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }) {
+        self.moveToTrash = moveToTrash
+    }
 
     private func metadata(_ song: Song) -> URL {
         song.audio.deletingLastPathComponent().appending(path: "song.json")
@@ -31,6 +40,10 @@ extension LibraryRepository: LibraryRepositoryProtocol {
             }
             return song
         }.sorted { $0.date > $1.date }
+    }
+
+    func trash(_ song: Song) throws {
+        try moveToTrash(song.audio.deletingLastPathComponent())
     }
 
     func save(_ song: Song) throws {

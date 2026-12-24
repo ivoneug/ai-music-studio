@@ -24,6 +24,9 @@
 "studio.emptyFavorites" = "Mark tracks with a heart to see them here";
 "studio.reuse" = "Use these settings";
 "studio.export" = "Export WAV";
+"studio.trash" = "Move to Trash";
+"studio.trashTitle" = "Move “%@” to the Trash?";
+"studio.trashMessage" = "The audio, prompt, lyrics and generation data for this track will move to the Trash. Other versions and exported files will stay in place.";
 "studio.play" = "Play or pause";
 "studio.like" = "Toggle favorite";
 "studio.license" = "Model license";

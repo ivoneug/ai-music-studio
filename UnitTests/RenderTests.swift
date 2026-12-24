@@ -92,4 +92,8 @@ private struct TestLibrary: LibraryRepositoryProtocol {
 
     func save(_ song: Song) throws {}
 
+    func trash(_ song: Song) throws {
+        XCTFail("Unexpected deletion during rendering")
+    }
+
 }

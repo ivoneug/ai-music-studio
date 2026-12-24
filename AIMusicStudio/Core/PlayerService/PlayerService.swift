@@ -8,6 +8,7 @@ protocol PlayerServiceProtocol {
     var duration: TimeInterval { get }
     var playing: Bool { get }
     func load(_ url: URL) throws
+    func unload()
     func toggle()
     func seek(_ position: TimeInterval)
 }
@@ -33,6 +34,11 @@ extension PlayerService: PlayerServiceProtocol {
 
     func load(_ url: URL) throws {
         player = try AVAudioPlayer(contentsOf: url)
+    }
+
+    func unload() {
+        player?.stop()
+        player = nil
     }
 
     func toggle() {

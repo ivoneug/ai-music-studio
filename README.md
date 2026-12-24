@@ -17,6 +17,8 @@ and export it as a WAV file. Once the model is installed, you can work offline.
   per window, respectively.
 - **Local library.** Play tracks, mark favorites, reuse settings and export WAV files.
   Each extension or remaster gets its own entry, so you can compare it with the original.
+- **Move to Trash.** Click the trash icon in the library, favorites or player and confirm.
+  Only that track’s folder moves to the macOS Trash. Other versions and exported files stay in place.
 
 ## First run
 

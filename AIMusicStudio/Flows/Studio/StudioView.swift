@@ -30,6 +30,16 @@ struct StudioView: View {
             .sheet(item: $model.revision) { selection in
                 RevisionView(selection: selection, submit: model.revise)
             }
+            .alert(item: $model.pendingDeletion) { song in
+                Alert(
+                    title: Text(Localizations.Studio.trashTitle(song.title)),
+                    message: Text(Localizations.Studio.trashMessage),
+                    primaryButton: .destructive(Text(Localizations.Studio.trash)) {
+                        model.trash(song)
+                    },
+                    secondaryButton: .cancel(Text(Localizations.Studio.cancel))
+                )
+            }
             .navigationTitle(section.label)
             .toolbar {
                 if #available(macOS 26.0, *) {
@@ -166,6 +176,7 @@ struct StudioView: View {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .help(Localizations.Studio.export)
+                TrashSongButton(model: model, song: song)
             }
             .buttonStyle(.borderless)
             .padding(.vertical, Margin.x4)
@@ -177,6 +188,22 @@ struct StudioView: View {
         }
     }
 
+}
+
+struct TrashSongButton: View {
+    @ObservedObject var model: StudioViewModel
+    let song: Song
+
+    var body: some View {
+        Button {
+            model.pendingDeletion = song
+        } label: {
+            Label(Localizations.Studio.trash, systemImage: "trash")
+                .labelStyle(.iconOnly)
+        }
+        .disabled(model.state.busy)
+        .help(Localizations.Studio.trash)
+    }
 }
 
 private extension RootCoordinator.NavigationEvent {

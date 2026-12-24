@@ -27,6 +27,7 @@ protocol StudioProviderProtocol: AnyObject {
     func revise(_ revision: Revision)
     func install()
     func cancel()
+    func trash(_ song: Song)
     func favorite(_ song: Song)
     func play(_ song: Song)
     func seek(_ seconds: TimeInterval)

@@ -240,6 +240,24 @@ extension StudioProvider: StudioProviderProtocol {
         changes.send()
     }
 
+    func trash(_ song: Song) {
+        guard state.busy == false, let index = state.songs.firstIndex(where: { $0.id == song.id }) else {
+            return
+        }
+        do {
+            try library.trash(state.songs[index])
+            state.songs.remove(at: index)
+            if state.current?.id == song.id {
+                player.unload()
+                state.current = nil
+            }
+            state.failure = nil
+            refresh()
+        } catch {
+            report(error)
+        }
+    }
+
     func favorite(_ song: Song) {
         guard let index = state.songs.firstIndex(where: { $0.id == song.id }) else {
             return

@@ -62,6 +62,7 @@ struct StudioFooter: View {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .help(Localizations.Studio.export)
+                TrashSongButton(model: model, song: song)
             }
             .buttonStyle(.borderless)
             .padding(Margin.x8)

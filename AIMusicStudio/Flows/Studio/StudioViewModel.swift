@@ -12,6 +12,7 @@ final class StudioViewModel: ObservableObject {
     @Published private(set) var peaks: [CGFloat] = []
     @Published private var storedDraft = Draft()
     @Published private(set) var seed = SeedSelection()
+    @Published var pendingDeletion: Song?
     @Published var revision: Revision?
     private var analysis: Task<[CGFloat], Error>?
     private let provider: StudioProviderProtocol
@@ -108,6 +109,10 @@ final class StudioViewModel: ObservableObject {
 
     func seek(_ seconds: TimeInterval) {
         provider.seek(seconds)
+    }
+
+    func trash(_ song: Song) {
+        provider.trash(song)
     }
 
     func favorite(_ song: Song) {
