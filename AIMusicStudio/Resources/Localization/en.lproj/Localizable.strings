@@ -39,6 +39,10 @@
 "studio.locked" = "Fixed seed";
 "studio.invalidSeed" = "Enter a number from 0 to 4294967295";
 "studio.extend" = "Extend";
+"studio.rerender" = "Re-render";
+"studio.acousticSeed" = "Acoustic seed";
+"studio.sameSeed" = "Choose a different acoustic seed.";
+"studio.rerenderNote" = "YuE2 keeps the musical tokens and quality. The new seed can change both vocals and instruments. The new take is saved separately.";
 "studio.remaster" = "Remaster";
 "studio.extendNote" = "Regenerate with the same prompt and seed. Choose a longer target. The model may end earlier.";
 "studio.remasterNote" = "Render the saved musical codes at higher quality. The original track stays in your library.";

@@ -57,6 +57,7 @@ final class StudioViewModel: ObservableObject {
             return
         }
         draft = song.draft
+        draft.acousticSeed = nil
         var restored = SeedSelection()
         restored.enter(String(song.draft.resolvedSeed))
         restored.toggle()

@@ -102,7 +102,7 @@ extension LibraryRepositoryProtocol {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let replay = try decoder.decode(YueReplay.self, from: Data(contentsOf: song.replay))
         let tokens = replay.semanticTokens.split(separator: ",", omittingEmptySubsequences: false)
-        guard replay.seed == song.draft.resolvedSeed, replay.lmSeed == replay.seed,
+        guard replay.seed == song.draft.renderSeed, replay.lmSeed == song.draft.resolvedSeed,
               song.semanticFrames == nil || song.semanticFrames == tokens.count,
               tokens.count <= song.draft.targetDuration * 25,
               song.draft.duration == 0 || tokens.count == song.draft.targetDuration * 25,

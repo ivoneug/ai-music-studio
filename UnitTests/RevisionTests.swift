@@ -69,6 +69,40 @@ final class RevisionTests: XCTestCase {
         XCTAssertNil(request["semantic_tokens"])
     }
 
+    func testRerenderPreservesCompositionAndChangesOnlyAcousticSeed() throws {
+        var draft = Draft()
+        draft.steps = 60
+        draft.seed = 123
+        draft.style = "Piano"
+        let miniMax = Song(id: UUID(), date: Date(), title: "Test", draft: draft)
+        XCTAssertFalse(Revision(source: miniMax, kind: .rerender).valid)
+        draft.model = .yue
+        let first = Song(id: UUID(), date: Date(), title: "Test", draft: draft)
+        var take = Revision(source: first, kind: .rerender)
+        XCTAssertTrue(take.valid)
+        let initial = take.acousticSeed
+        take.rollAcousticSeed()
+        XCTAssertNotEqual(take.acousticSeed, initial)
+        for value in ["123", "", "4294967296", "-1"] {
+            take.acousticSeed = value
+            XCTAssertFalse(take.valid)
+        }
+        take.acousticSeed = "456"
+        XCTAssertTrue(take.valid)
+        let saved = try JSONDecoder().decode(Draft.self, from: JSONEncoder().encode(take.draft))
+        XCTAssertEqual(saved.renderSeed, 456)
+        XCTAssertEqual(saved.resolvedSeed, 123)
+        let data = try saved.requestData(audioCodes: "1,2", operation: .rerender, score: "abc")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["seed"] as? Int, 456)
+        XCTAssertEqual(json["lm_seed"] as? Int, 123)
+        XCTAssertEqual(json["semantic_tokens"] as? String, "1,2")
+        XCTAssertNil(json["source_tokens"])
+        XCTAssertEqual(json["abc"] as? String, "abc")
+        XCTAssertEqual(json["steps"] as? Int, 60)
+        XCTAssertThrowsError(try saved.requestData(operation: .rerender))
+    }
+
     func testYueProgress() {
         XCTAssertEqual(ProgressParser.parse("[AR] Score 100/4096")?.phase, .score)
         XCTAssertEqual(ProgressParser.parse("[AR] Semantic 200/375")?.completed, 200)

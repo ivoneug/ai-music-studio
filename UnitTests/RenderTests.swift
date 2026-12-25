@@ -35,7 +35,21 @@ final class RenderTests: XCTestCase {
         let replay = try await repository.yueReplay(for: first)
         XCTAssertFalse((replay.abc ?? "").isEmpty)
         XCTAssertGreaterThan(try WaveformParser.peaks(url: first.audio).max() ?? 0, 0)
-        var longer = Revision(source: first, kind: .extend)
+        var take = Revision(source: first, kind: .rerender)
+        take.acousticSeed = "75"
+        let takePhases = await render(provider) {
+            provider.revise(take)
+        }
+        XCTAssertEqual(takePhases, [.render, .decode])
+        let version = try XCTUnwrap(provider.state.current)
+        let rendered = try await repository.yueReplay(for: version)
+        XCTAssertEqual(version.sourceID, first.id)
+        XCTAssertEqual(rendered.seed, 75)
+        XCTAssertEqual(rendered.lmSeed, replay.lmSeed)
+        XCTAssertEqual(rendered.semanticTokens, replay.semanticTokens)
+        XCTAssertEqual(rendered.abc, replay.abc)
+        XCTAssertNotEqual(try Data(contentsOf: first.audio), try Data(contentsOf: version.audio))
+        var longer = Revision(source: version, kind: .extend)
         longer.duration = 6
         _ = await render(provider) {
             provider.revise(longer)
@@ -44,12 +58,14 @@ final class RenderTests: XCTestCase {
         let continuation = try await repository.codes(for: extended)
         XCTAssertTrue(continuation.hasPrefix(replay.semanticTokens + ","))
         _ = await render(provider) {
-            provider.revise(Revision(source: first, kind: .remaster))
+            provider.revise(Revision(source: version, kind: .remaster))
         }
         let master = try XCTUnwrap(provider.state.current)
         let codes = try await repository.codes(for: master)
         XCTAssertEqual(codes, replay.semanticTokens)
-        XCTAssertEqual(provider.state.songs.count, 3)
+        XCTAssertEqual(master.draft.renderSeed, 75)
+        XCTAssertEqual(extended.draft.renderSeed, 75)
+        XCTAssertEqual(provider.state.songs.count, 4)
     }
 
     @MainActor

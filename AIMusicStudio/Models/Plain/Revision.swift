@@ -8,6 +8,7 @@ struct Revision: Identifiable {
     enum Kind: String, Codable {
         case extend
         case remaster
+        case rerender
     }
 
     // MARK: - Properties
@@ -16,6 +17,7 @@ struct Revision: Identifiable {
     let kind: Kind
     var duration: Int
     var steps: Int
+    var acousticSeed = String.empty
 
     // MARK: - Computed properties
     var valid: Bool {
@@ -27,6 +29,11 @@ struct Revision: Identifiable {
             return source.edit == nil && duration > source.length && Draft.durations.contains(duration)
         case .remaster:
             return steps > source.draft.steps
+        case .rerender:
+            guard let seed = UInt32(acousticSeed) else {
+                return false
+            }
+            return source.draft.engine == .yue && source.edit == nil && steps == source.draft.steps && seed != source.draft.renderSeed
         }
     }
 
@@ -34,6 +41,9 @@ struct Revision: Identifiable {
         var result = source.draft
         result.seed = source.draft.resolvedSeed
         result.steps = steps
+        if kind == .rerender {
+            result.acousticSeed = UInt32(acousticSeed)
+        }
         if kind == .extend {
             result.duration = duration
         }
@@ -46,6 +56,18 @@ struct Revision: Identifiable {
         self.kind = kind
         duration = Draft.presets.first { $0 > source.length } ?? Draft.durations.upperBound
         steps = kind == .remaster ? (source.draft.steps < 30 ? 30 : 60) : source.draft.steps
+        if kind == .rerender {
+            rollAcousticSeed()
+        }
+    }
+
+    mutating func rollAcousticSeed() {
+        let previous = UInt32(acousticSeed)
+        var value: UInt32
+        repeat {
+            value = UInt32.random(in: .min ... .max)
+        } while value == previous || value == source.draft.renderSeed
+        acousticSeed = String(value)
     }
 
 }

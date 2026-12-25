@@ -40,6 +40,9 @@ The app stores everything under `~/Library/Application Support/AIMusicStudio/`.
 [yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp) locally and saves stereo WAV at 48 kHz.
 **Auto** plans melody and chords, **Melody** plans notes only and **Direct** skips the score.
 The library stores the generated score when available and the semantic tokens in `track.json`.
+**Re-render** saves a separate take with a new acoustic seed. Enter a value or roll the dice.
+The score, semantic tokens, composition seed and quality stay fixed. Both vocals and instruments
+can sound different. Use **Re-render** again on a saved take to try another seed.
 **Continue** keeps the track’s tokens and writes up to the new total duration.
 Rendering the full track again can change how the opening sounds. **Remaster** reuses all tokens.
 **Reinterpret** is currently available for MiniMax only.
@@ -58,7 +61,7 @@ Rendering the full track again can change how the opening sounds. **Remaster** r
    level above the current one.
 
 To enter a seed from `0` to `4294967295` or roll the dice, unlock it first.
-The app uses the same value for `lm_seed` and `seed`. Older tracks without a saved seed use `42`.
+For a new composition the app uses the same value for `lm_seed` and `seed`. Older tracks without a saved seed use `42`.
 All generation settings stay locked until the run finishes or you cancel it.
 
 ## Reinterpret

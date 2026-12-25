@@ -125,8 +125,13 @@ final class StudioProvider {
             guard state.cancelling == false else {
                 return
             }
-            if let codes, replay.semanticTokens != codes && replay.semanticTokens.hasPrefix(codes + ",") == false {
-                throw CocoaError(.fileReadCorruptFile)
+            if let codes {
+                let matches = revision?.kind == .extend
+                    ? replay.semanticTokens.hasPrefix(codes + ",")
+                    : replay.semanticTokens == codes
+                guard matches, replay.abc == score else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
             }
         }
         try publish(result)

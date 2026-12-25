@@ -126,6 +126,11 @@ struct StudioView: View {
                 Button(Localizations.Edit.title) {
                     model.editSource = song
                 }
+            } else {
+                Button(Localizations.Studio.rerender) {
+                    model.revision = Revision(source: song, kind: .rerender)
+                }
+                .help(Localizations.Studio.rerenderNote)
             }
             Button(song.draft.extendTitle) {
                 model.revision = Revision(source: song, kind: .extend)
@@ -167,12 +172,13 @@ struct StudioView: View {
                         if song.edit != nil {
                             Text(Localizations.Edit.badge)
                         } else if let operation = song.operation {
-                            Text(operation == .extend ? song.draft.extendTitle : Localizations.Studio.remaster)
+                            Text(operation.title(for: song.draft))
                         }
                         Text(String(format: "%d:%02d", song.length / 60, song.length % 60))
                         Text(song.draft.qualityTitle)
-                        Text("\(Localizations.Studio.seed) \(String(song.draft.resolvedSeed))")
+                        Text(song.draft.seedLabel)
                             .textSelection(.enabled)
+                            .help(song.draft.seedLabel)
                     }
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)

@@ -13,6 +13,9 @@ extension Draft {
         if engine == .yue {
             return try yueRequest(codes: audioCodes, operation: operation, score: score)
         }
+        guard operation != .rerender else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         let request = RequestDTO(
             caption: caption ?? (instrumental ? "\(style), instrumental, no vocals" : style),
             lyrics: instrumental ? "[Instrumental]" : lyrics,
@@ -41,11 +44,11 @@ private extension Draft {
             cot: mode,
             duration: targetDuration,
             steps: steps,
-            seed: resolvedSeed,
+            seed: renderSeed,
             lmSeed: resolvedSeed,
             semanticSampling: .init(minTokens: duration == 0 ? 200 : targetDuration * 25),
             sourceTokens: operation == .extend ? codes : nil,
-            semanticTokens: operation == .remaster ? codes : nil,
+            semanticTokens: operation == .extend ? nil : codes,
             abc: score
         )
         let encoder = JSONEncoder()

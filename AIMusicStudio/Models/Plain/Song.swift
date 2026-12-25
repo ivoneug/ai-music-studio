@@ -47,6 +47,7 @@ struct Draft: Codable, Equatable {
     var duration = 15
     var steps = 30
     var seed: UInt32?
+    var acousticSeed: UInt32?
     var model: MusicModel?
     var composition: Composition?
 
@@ -61,6 +62,10 @@ struct Draft: Codable, Equatable {
         set {
             composition = newValue
         }
+    }
+
+    var renderSeed: UInt32 {
+        acousticSeed ?? resolvedSeed
     }
 
     // Versions before seed controls used the CLI default for both generators.

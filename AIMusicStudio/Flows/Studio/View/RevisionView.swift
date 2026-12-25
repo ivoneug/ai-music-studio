@@ -15,10 +15,13 @@ struct RevisionView: View {
     }
 
     private var title: String {
-        extending ? selection.source.draft.extendTitle : Localizations.Studio.remaster
+        selection.kind.title(for: selection.source.draft)
     }
 
     private var note: String {
+        if selection.kind == .rerender {
+            return Localizations.Studio.rerenderNote
+        }
         if selection.source.draft.engine == .yue {
             return extending ? Localizations.Studio.continueNote : Localizations.Studio.yueRemaster
         }
@@ -29,12 +32,13 @@ struct RevisionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Margin.x8) {
             Text(title).font(.title2.bold())
-            HStack {
+            VStack(alignment: .leading, spacing: Margin.x3) {
                 Text(selection.source.title)
                     .font(.headline)
                     .lineLimit(1)
-                Spacer()
-                Label("\(Localizations.Studio.seed) \(String(selection.source.draft.resolvedSeed))", systemImage: "lock.fill")
+                Label(selection.source.draft.seedLabel, systemImage: "lock.fill")
+                    .font(.caption.monospacedDigit())
+                    .textSelection(.enabled)
                     .foregroundStyle(.secondary)
             }
             Text(note)
@@ -43,16 +47,20 @@ struct RevisionView: View {
                 Text(Localizations.Studio.duration).font(.headline)
                 DurationView(seconds: $selection.duration, minimum: selection.source.length + 1)
             }
-            Picker(Localizations.Studio.quality, selection: $selection.steps) {
-                if extending {
-                    Text(Localizations.Studio.fast).tag(12)
+            if selection.kind == .rerender {
+                acousticControls
+            } else {
+                Picker(Localizations.Studio.quality, selection: $selection.steps) {
+                    if extending {
+                        Text(Localizations.Studio.fast).tag(12)
+                    }
+                    if extending || selection.source.draft.steps < 30 {
+                        Text(Localizations.Studio.standard).tag(30)
+                    }
+                    Text(Localizations.Studio.high).tag(60)
                 }
-                if extending || selection.source.draft.steps < 30 {
-                    Text(Localizations.Studio.standard).tag(30)
-                }
-                Text(Localizations.Studio.high).tag(60)
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
             HStack {
                 Spacer()
                 Button(Localizations.Studio.cancel) {
@@ -70,9 +78,56 @@ struct RevisionView: View {
         .frame(width: Margin.x(240))
     }
 
+    private var acousticControls: some View {
+        VStack(alignment: .leading, spacing: Margin.x4) {
+            HStack {
+                Text(Localizations.Studio.acousticSeed)
+                TextField(Localizations.Studio.acousticSeed, text: $selection.acousticSeed)
+                    .labelsHidden()
+                    .monospacedDigit()
+                    .textFieldStyle(.roundedBorder)
+                Button {
+                    selection.rollAcousticSeed()
+                } label: {
+                    Image(systemName: "dice")
+                }
+                .accessibilityLabel(Localizations.Studio.roll)
+                .help(Localizations.Studio.roll)
+            }
+            if selection.valid == false {
+                Text(UInt32(selection.acousticSeed) == nil ? Localizations.Studio.invalidSeed : Localizations.Studio.sameSeed)
+                    .foregroundStyle(Colors.failure.color)
+                    .font(.caption)
+            }
+        }
+    }
+
+}
+
+extension Revision.Kind {
+
+    func title(for draft: Draft) -> String {
+        switch self {
+        case .extend:
+            return draft.extendTitle
+        case .remaster:
+            return Localizations.Studio.remaster
+        case .rerender:
+            return Localizations.Studio.rerender
+        }
+    }
+
 }
 
 extension Draft {
+
+    var seedLabel: String {
+        let label = "\(Localizations.Studio.seed) \(String(resolvedSeed))"
+        guard acousticSeed != nil else {
+            return label
+        }
+        return "\(label) · \(Localizations.Studio.acousticSeed) \(String(renderSeed))"
+    }
 
     var extendTitle: String {
         engine == .yue ? Localizations.Studio.continueSong : Localizations.Studio.extend
