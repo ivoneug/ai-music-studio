@@ -30,7 +30,9 @@ struct StudioFooter: View {
                                 Text(Localizations.Stage.remaining(remaining))
                             }
                             Spacer()
-                            Text(ByteCountFormatter.string(fromByteCount: progress.memory, countStyle: .memory))
+                            if progress.memory > 0 {
+                                Text(ByteCountFormatter.string(fromByteCount: progress.memory, countStyle: .memory))
+                            }
                         }
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)

@@ -51,7 +51,7 @@ final class StudioProvider {
         installation = nil
         state.busy = false
         state.cancelling = false
-        state.ready = models.ready
+        state.installed = Set(MusicModel.allCases.filter(models.ready))
         state.status = String.empty
         state.progress = nil
         state.remaining = nil
@@ -61,7 +61,7 @@ final class StudioProvider {
     // MARK: - Private methods
     @MainActor
     private func update(_ progress: RenderProgress) {
-        if let (first, date) = sample, first.phase == progress.phase {
+        if let (first, date) = sample, first.phase == progress.phase, progress.phase != .score {
             state.remaining = progress.remaining(since: first, elapsed: Date().timeIntervalSince(date))
         } else {
             sample = (progress, Date())
@@ -69,12 +69,14 @@ final class StudioProvider {
         }
         state.progress = progress
         switch progress.phase {
+        case .score:
+            state.status = Localizations.Stage.score
         case .compose:
             state.status = Localizations.Stage.compose
         case .render:
             state.status = Localizations.Stage.render
         case .decode:
-            state.status = Localizations.Stage.decode
+            state.status = progress.memory == 0 ? Localizations.Stage.yueDecode : Localizations.Stage.decode
         }
         changes.send()
     }
@@ -82,9 +84,16 @@ final class StudioProvider {
     @MainActor
     private func render(_ song: Song, revision: Revision?) async throws {
         var codes: String?
-        if let revision, revision.kind == .remaster {
+        var score: String?
+        if let revision, revision.kind == .remaster || song.draft.engine == .yue {
             do {
-                codes = try await library.codes(for: revision.source)
+                if song.draft.engine == .yue {
+                    let replay = try await library.yueReplay(for: revision.source)
+                    codes = replay.semanticTokens
+                    score = replay.abc
+                } else {
+                    codes = try await library.codes(for: revision.source)
+                }
             } catch {
                 state.failure = Localizations.Error.replay
                 return
@@ -103,11 +112,24 @@ final class StudioProvider {
                 try? manager.removeItem(at: folder)
             }
         }
-        try song.draft.requestData(audioCodes: codes).write(to: input, options: .atomic)
-        guard try await runEngine("mm-synth", input: input, output: song.audio, context: song.draft.context) else {
+        let data = try song.draft.requestData(audioCodes: codes, operation: revision?.kind, score: score)
+        try data.write(to: input, options: .atomic)
+        let tool = song.draft.engine == .yue ? "yue-synth" : "mm-synth"
+        guard try await runEngine(tool, input: input, output: song.audio, context: song.draft.context) else {
             return
         }
-        try publish(song)
+        var result = song
+        if song.draft.engine == .yue {
+            let replay = try await library.yueReplay(for: song)
+            result.semanticFrames = replay.semanticTokens.split(separator: ",").count
+            guard state.cancelling == false else {
+                return
+            }
+            if let codes, replay.semanticTokens != codes && replay.semanticTokens.hasPrefix(codes + ",") == false {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+        try publish(result)
         saved = true
     }
 
@@ -126,10 +148,10 @@ final class StudioProvider {
         guard state.cancelling == false else {
             return false
         }
+        let weights = tool == "yue-synth" ? YueWeights.arguments : ["--models", StudioPaths.models.path]
         let command = Command(
             executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/\(tool)"),
-            arguments: (tool == "mm-lm" ? ["--reinterpret"] : []) + [
-                "--models", StudioPaths.models.path,
+            arguments: (tool == "mm-lm" ? ["--reinterpret"] : []) + weights + [
                 "--request", input.path,
                 "--max-seq", context,
                 "--out", output.path
@@ -172,7 +194,7 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     func activate() {
-        state.ready = models.ready
+        state.installed = Set(MusicModel.allCases.filter(models.ready))
         do {
             state.songs = try library.songs()
             if let song = state.songs.first {
@@ -185,6 +207,15 @@ extension StudioProvider: StudioProviderProtocol {
         refresh()
     }
 
+    func select(_ model: MusicModel) {
+        guard state.busy == false else {
+            return
+        }
+        state.model = model
+        state.failure = nil
+        changes.send()
+    }
+
     func install() {
         guard state.busy == false else {
             return
@@ -195,7 +226,7 @@ extension StudioProvider: StudioProviderProtocol {
                 finish()
             }
             do {
-                try await models.install { index, count in
+                try await models.install(state.model) { index, count in
                     await self.showDownload(index, count)
                 }
             } catch where Task.isCancelled == false {
@@ -225,7 +256,8 @@ extension StudioProvider: StudioProviderProtocol {
 
     @MainActor
     private func submit(_ draft: Draft, revision: Revision?) {
-        guard draft.isValid, state.ready, state.busy == false else {
+        guard draft.isValid, state.installed.contains(draft.engine), state.busy == false,
+              revision != nil || draft.engine == state.model else {
             return
         }
         start(Localizations.Stage.loading)

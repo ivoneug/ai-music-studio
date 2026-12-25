@@ -30,6 +30,10 @@ final class StudioViewModel: ObservableObject {
             guard provider.state.busy == false else {
                 return
             }
+            if storedDraft.engine != newValue.engine {
+                provider.select(newValue.engine)
+                state = provider.state
+            }
             storedDraft = newValue
         }
     }
@@ -58,6 +62,10 @@ final class StudioViewModel: ObservableObject {
         restored.toggle()
         seed = restored
         open(.create)
+    }
+
+    func select(_ model: MusicModel) {
+        draft.model = model
     }
 
     func generate() {
@@ -90,7 +98,7 @@ final class StudioViewModel: ObservableObject {
     }
 
     func revise(_ selection: Revision) {
-        guard selection.valid, provider.state.ready, provider.state.busy == false else {
+        guard selection.valid, provider.state.installed.contains(selection.source.draft.engine), provider.state.busy == false else {
             return
         }
         provider.revise(selection)

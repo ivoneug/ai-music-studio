@@ -24,7 +24,7 @@ struct Revision: Identifiable {
         }
         switch kind {
         case .extend:
-            return source.edit == nil && duration > source.draft.targetDuration && Draft.durations.contains(duration)
+            return source.edit == nil && duration > source.length && Draft.durations.contains(duration)
         case .remaster:
             return steps > source.draft.steps
         }
@@ -44,7 +44,7 @@ struct Revision: Identifiable {
     init(source: Song, kind: Kind) {
         self.source = source
         self.kind = kind
-        duration = Draft.presets.first { $0 > source.draft.targetDuration } ?? Draft.durations.upperBound
+        duration = Draft.presets.first { $0 > source.length } ?? Draft.durations.upperBound
         steps = kind == .remaster ? (source.draft.steps < 30 ? 30 : 60) : source.draft.steps
     }
 

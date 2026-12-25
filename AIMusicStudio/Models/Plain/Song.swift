@@ -13,6 +13,14 @@ struct Song: Codable, Identifiable, Equatable {
     var sourceID: UUID?
     var operation: Revision.Kind?
     var edit: SectionEdit?
+    var semanticFrames: Int?
+
+    var length: Int {
+        guard let semanticFrames, draft.engine == .yue else {
+            return draft.targetDuration
+        }
+        return (semanticFrames + 24) / 25
+    }
 
     var replay: URL {
         audio.deletingPathExtension().appendingPathExtension("json")
@@ -39,6 +47,21 @@ struct Draft: Codable, Equatable {
     var duration = 15
     var steps = 30
     var seed: UInt32?
+    var model: MusicModel?
+    var composition: Composition?
+
+    var engine: MusicModel {
+        model ?? .miniMax
+    }
+
+    var mode: Composition {
+        get {
+            composition ?? .auto
+        }
+        set {
+            composition = newValue
+        }
+    }
 
     // Versions before seed controls used the CLI default for both generators.
     var resolvedSeed: UInt32 {
@@ -57,6 +80,9 @@ struct Draft: Codable, Equatable {
     }
 
     var context: String {
+        if engine == .yue {
+            return targetDuration <= 60 ? "8192" : "24576"
+        }
         let promptBytes = style.utf8.count + (instrumental ? 0 : lyrics.utf8.count)
         let frames = targetDuration * Constants.framesPerSecond
         let capacity = frames + min(promptBytes + Constants.promptOverhead, Constants.promptBudget)

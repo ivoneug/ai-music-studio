@@ -29,10 +29,12 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -eu
-          for name in mm-synth mm-lm; do
+          for name in mm-synth mm-lm yue-synth; do
+              dir=native
+              if [ "$name" = yue-synth ]; then dir=yue-native; fi
               helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/$name"
               mkdir -p "$(dirname "$helper")"
-              cp "$SRCROOT/build/native/$name" "$helper"
+              cp "$SRCROOT/build/$dir/$name" "$helper"
               if [ "$CODE_SIGNING_ALLOWED" != NO ]; then
                   codesign --force --options runtime --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$helper"
               fi

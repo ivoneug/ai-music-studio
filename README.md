@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md) · [Roadmap (in Russian)](ROADMAP.md)
 
-A native macOS app for generating music locally with MiniMax Music 3 on Apple Silicon.
+A native macOS app for generating music locally with MiniMax Music 3 and YuE2 on Apple Silicon.
 Describe a sound, try a few short drafts, then turn your favorite into a full-length track
 and export it as a WAV file. Once the model is installed, you can work offline.
 
@@ -25,7 +25,8 @@ and export it as a WAV file. Once the model is installed, you can work offline.
 You need a Mac with Apple Silicon and macOS 14 or later. To build the app from source,
 follow the [build instructions](#building).
 
-Click **Download model** in the app or run `./Scripts/models.sh` from the repository root.
+Select an engine in the upper-right menu and download its weights in the app.
+The optional `./Scripts/models.sh` installer only downloads MiniMax.
 Use one installer at a time. Both verify each file against its SHA-256 checksum.
 
 The [GGUF weights](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) take up 9.97 GB
@@ -33,7 +34,17 @@ and are distributed separately under the [MiniMax license](https://huggingface.c
 The app stores everything under `~/Library/Application Support/AIMusicStudio/`.
 `Models/` holds the weights. `Library/` holds the audio and generation requests, including prompts and lyrics.
 
-## From draft to final track
+## YuE2
+
+[YuE2 weights](https://huggingface.co/Serveurperso/YuE2-GGUF) take 4.34 GB. The app runs
+[yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp) locally and saves stereo WAV at 48 kHz.
+**Auto** plans melody and chords, **Melody** plans notes only and **Direct** skips the score.
+The library stores the generated score when available and the semantic tokens in `track.json`.
+**Continue** keeps the track’s tokens and writes up to the new total duration.
+Rendering the full track again can change how the opening sounds. **Remaster** reuses all tokens.
+**Reinterpret** is currently available for MiniMax only.
+
+## From draft to final track with MiniMax
 
 1. In **Create**, enter your prompt and full lyrics. Try 15 seconds on **Fast**.
    Leave the seed unlocked to get a new variation with each run.
@@ -106,9 +117,9 @@ brew install cmake xcodegen swiftgen swiftlint
 open AIMusicStudio.xcodeproj
 ```
 
-On the first run, `engine.sh` fetches pinned versions of the engine and GGML, applies
+On the first run, `engine.sh` fetches pinned versions of both engines and GGML, applies
 the [progress](Scripts/progress.patch) and [Reinterpret](Scripts/reinterpret.patch) patches and builds the tools.
-Rerun it when updating an existing checkout so the bundled `mm-lm` supports `--reinterpret`.
+Rerun it when updating an existing checkout to build all three helpers, including `yue-synth`.
 Run the **AIMusicStudio** scheme with ⌘R. Repeat the project generation step after adding
 or removing files or editing localizations.
 
@@ -124,7 +135,8 @@ xcodebuild -project AIMusicStudio.xcodeproj -scheme AIMusicStudio \
 To include the end-to-end tests, install the model and prefix the `xcodebuild` command with
 `TEST_RUNNER_STUDIO_RENDER=1`. The tests run in a temporary directory and cover
 extension, remastering, section generation, preview and preservation of the untouched WAV samples.
-They are skipped by default.
+For YuE2 generation, continuation and remaster tests, use `TEST_RUNNER_STUDIO_YUE=1`.
+Live tests are skipped by default.
 
 ## Architecture
 

@@ -77,3 +77,17 @@
 "edit.analyzing" = "Анализ аудио…";
 "edit.history" = "История промптов и seed";
 "edit.resetSeed" = "Вернуть исходный seed";
+
+"studio.model" = "Модель генерации";
+"studio.installYue" = "Скачать YuE2 (4,34 ГБ)";
+"studio.modelCard" = "О модели";
+"studio.composition" = "Композиция";
+"studio.autoScore" = "Авто";
+"studio.melody" = "Мелодия";
+"studio.direct" = "Без нот";
+"studio.compositionHelp" = "Авто создаёт мелодию и аккорды. Мелодия задаёт только ноты. Без нот пропускает создание партитуры.";
+"studio.continueSong" = "Продолжить";
+"studio.continueNote" = "Выбери общую длительность. YuE2 сохранит музыкальные токены трека и допишет продолжение. Звучание начала может измениться.";
+"studio.yueRemaster" = "Повторный синтез по тем же музыкальным токенам с большим числом шагов.";
+"stage.score" = "Партитура · лимит токенов";
+"stage.yueDecode" = "Декодирование звука";

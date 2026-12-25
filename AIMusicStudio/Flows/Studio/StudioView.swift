@@ -61,12 +61,22 @@ struct StudioView: View {
     }
 
     private var modelLabel: some View {
-        Label("MiniMax Music 3", systemImage: "cpu")
-            .labelStyle(.titleAndIcon)
-            .foregroundStyle(.secondary)
-            .fixedSize()
-            .padding(.trailing, Margin.x8)
-            .help(Localizations.Studio.local)
+        Menu {
+            Picker(Localizations.Studio.model, selection: Binding(get: { model.draft.engine }, set: model.select)) {
+                ForEach(MusicModel.allCases, id: \.self) { engine in
+                    Text(engine.title).tag(engine)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(model.draft.engine.title, systemImage: "cpu")
+                .labelStyle(.titleAndIcon)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .padding(.trailing, Margin.x8)
+        .help(Localizations.Studio.model)
+        .disabled(model.state.busy)
     }
 
     private var sidebar: some View {
@@ -94,16 +104,16 @@ struct StudioView: View {
 
     private var settings: some View {
         Form {
-            Section("MiniMax Music 3 · Q5_K_M") {
+            Section(model.draft.engine.details) {
                 Text(Localizations.Studio.settingsNote)
                 if model.state.ready {
                     Label(Localizations.Studio.ready, systemImage: "checkmark.circle")
                 } else {
-                    Button(Localizations.Studio.install, action: model.install)
+                    Button(model.draft.engine.installTitle, action: model.install)
                         .disabled(model.state.busy)
                 }
-                if let url = URL(string: "https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE") {
-                    Link(Localizations.Studio.license, destination: url)
+                if let url = model.draft.engine.modelURL {
+                    Link(model.draft.engine == .yue ? Localizations.Studio.modelCard : Localizations.Studio.license, destination: url)
                 }
             }
         }
@@ -112,13 +122,15 @@ struct StudioView: View {
 
     private func revisionButtons(_ song: Song) -> some View {
         HStack(spacing: Margin.x4) {
-            Button(Localizations.Edit.title) {
-                model.editSource = song
+            if song.draft.engine == .miniMax {
+                Button(Localizations.Edit.title) {
+                    model.editSource = song
+                }
             }
-            Button(Localizations.Studio.extend) {
+            Button(song.draft.extendTitle) {
                 model.revision = Revision(source: song, kind: .extend)
             }
-            .disabled(song.edit != nil || song.draft.targetDuration >= Draft.durations.upperBound)
+            .disabled(song.edit != nil || song.length >= Draft.durations.upperBound)
             Button(Localizations.Studio.remaster) {
                 model.revision = Revision(source: song, kind: .remaster)
             }
@@ -126,7 +138,7 @@ struct StudioView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
-        .disabled(model.state.busy || model.state.ready == false)
+        .disabled(model.state.busy || model.state.installed.contains(song.draft.engine) == false)
     }
 
     private func library(_ songs: [Song], empty: String) -> some View {
@@ -148,12 +160,16 @@ struct StudioView: View {
                     }
                     Text(song.draft.style).foregroundStyle(.secondary)
                     HStack(spacing: Margin.x3) {
+                        Text(song.draft.engine.title)
+                        if song.draft.engine == .yue {
+                            Text(song.draft.mode.title)
+                        }
                         if song.edit != nil {
                             Text(Localizations.Edit.badge)
                         } else if let operation = song.operation {
-                            Text(operation == .extend ? Localizations.Studio.extend : Localizations.Studio.remaster)
+                            Text(operation == .extend ? song.draft.extendTitle : Localizations.Studio.remaster)
                         }
-                        Text(String(format: "%d:%02d", song.draft.targetDuration / 60, song.draft.targetDuration % 60))
+                        Text(String(format: "%d:%02d", song.length / 60, song.length % 60))
                         Text(song.draft.qualityTitle)
                         Text("\(Localizations.Studio.seed) \(String(song.draft.resolvedSeed))")
                             .textSelection(.enabled)

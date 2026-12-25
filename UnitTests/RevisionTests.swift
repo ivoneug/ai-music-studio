@@ -29,6 +29,8 @@ final class RevisionTests: XCTestCase {
             provider.cancel()
         }
         XCTAssertTrue(provider.state.busy)
+        model.select(.yue)
+        XCTAssertEqual(provider.state.model, .miniMax)
         model.draft.lyrics = "Late input"
         model.draft.style = "Rock"
         model.draft.instrumental = true
@@ -42,6 +44,58 @@ final class RevisionTests: XCTestCase {
         XCTAssertFalse(model.seed.locked)
         XCTAssertEqual(model.seed.value, 123)
         XCTAssertTrue(model.draft.title.isEmpty)
+    }
+
+    func testLegacyDraftAndYueModes() throws {
+        let old = #"{"title":"Test","style":"pop","lyrics":"","duration":15,"steps":12,"instrumental":true}"#
+        var draft = try JSONDecoder().decode(Draft.self, from: Data(old.utf8))
+        XCTAssertEqual(draft.engine, .miniMax)
+        draft.model = .yue
+        for mode in Composition.allCases {
+            draft.mode = mode
+            let data = try draft.requestData()
+            let request = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(request["cot"] as? String, mode.rawValue)
+            XCTAssertEqual(request["lyrics"] as? String, "[Instrumental]")
+            XCTAssertNil(request["audio_codes"])
+            XCTAssertNil(request["source_tokens"])
+            let restored = try JSONDecoder().decode(Draft.self, from: JSONEncoder().encode(draft))
+            XCTAssertEqual(restored, draft)
+        }
+        XCTAssertThrowsError(try draft.requestData(operation: .extend))
+        let data = try draft.requestData(audioCodes: "42,74", operation: .extend)
+        let request = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(request["source_tokens"] as? String, "42,74")
+        XCTAssertNil(request["semantic_tokens"])
+    }
+
+    func testYueProgress() {
+        XCTAssertEqual(ProgressParser.parse("[AR] Score 100/4096")?.phase, .score)
+        XCTAssertEqual(ProgressParser.parse("[AR] Semantic 200/375")?.completed, 200)
+        XCTAssertEqual(ProgressParser.parse("[NAR] Step 1/12, 35 ms")?.total, 12)
+        XCTAssertEqual(ProgressParser.parse("[VAE] Track 1/1: song 0 variation 0")?.phase, .decode)
+        XCTAssertNil(ProgressParser.parse("[NAR] Step 13/12, 35 ms"))
+    }
+
+    @MainActor
+    func testModelChangesKeepDraftAndReuseRestoresEngine() {
+        let provider = StudioProvider(
+            process: ProcessService(),
+            models: OfflineModels(),
+            player: PlayerService(),
+            library: LibraryRepository()
+        )
+        let model = StudioViewModel(provider: provider, navigation: CurrentValueSubject(nil))
+        model.draft.style = "Soft piano"
+        model.select(.yue)
+        model.draft.mode = .melody
+        let song = Song(id: UUID(), date: Date(), title: "Test", draft: model.draft)
+        model.select(.miniMax)
+        XCTAssertEqual(model.draft.style, "Soft piano")
+        model.reuse(song)
+        XCTAssertEqual(provider.state.model, .yue)
+        XCTAssertEqual(model.draft.mode, .melody)
+        XCTAssertTrue(model.seed.locked)
     }
 
     func testRollLockAndReuse() throws {
@@ -137,7 +191,9 @@ final class RevisionTests: XCTestCase {
 }
 
 struct OfflineModels: ModelServiceProtocol {
-    let ready = false
+    func ready(_ model: MusicModel) -> Bool {
+        false
+    }
 
-    func install(update: @escaping @Sendable (Int, Int) async -> Void) async throws {}
+    func install(_ model: MusicModel, update: @escaping @Sendable (Int, Int) async -> Void) async throws {}
 }

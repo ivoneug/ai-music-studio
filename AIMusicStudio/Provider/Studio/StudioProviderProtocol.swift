@@ -11,7 +11,11 @@ enum StudioPreview: Equatable {
 struct StudioState {
     var songs: [Song] = []
     var current: Song?
-    var ready = false
+    var model = MusicModel.miniMax
+    var installed = Set<MusicModel>()
+    var ready: Bool {
+        installed.contains(model)
+    }
     var busy = false
     var cancelling = false
     var status = String.empty
@@ -32,6 +36,7 @@ protocol StudioProviderProtocol: AnyObject {
     var publisher: AnyPublisher<Void, Never> { get }
     var state: StudioState { get }
     func activate()
+    func select(_ model: MusicModel)
     func generate(_ draft: Draft)
     func revise(_ revision: Revision)
     func loadHistory(_ source: Song)

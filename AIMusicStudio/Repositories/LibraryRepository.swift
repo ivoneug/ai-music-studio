@@ -55,7 +55,10 @@ extension LibraryRepository: LibraryRepositoryProtocol {
 extension LibraryRepositoryProtocol {
 
     func codes(for song: Song) async throws -> String {
-        try await codes(at: song.replay, seed: song.draft.resolvedSeed)
+        if song.draft.engine == .yue {
+            return try await yueReplay(for: song).semanticTokens
+        }
+        return try await codes(at: song.replay, seed: song.draft.resolvedSeed)
     }
 
     func history(for song: Song) throws -> [SectionEdit] {
@@ -90,4 +93,23 @@ private struct ReplayDTO: Decodable {
     let seed: UInt32
     let lmSeed: UInt32
     let audioCodes: String
+}
+
+extension LibraryRepositoryProtocol {
+
+    func yueReplay(for song: Song) async throws -> YueReplay {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let replay = try decoder.decode(YueReplay.self, from: Data(contentsOf: song.replay))
+        let tokens = replay.semanticTokens.split(separator: ",", omittingEmptySubsequences: false)
+        guard replay.seed == song.draft.resolvedSeed, replay.lmSeed == replay.seed,
+              song.semanticFrames == nil || song.semanticFrames == tokens.count,
+              tokens.count <= song.draft.targetDuration * 25,
+              song.draft.duration == 0 || tokens.count == song.draft.targetDuration * 25,
+              tokens.allSatisfy({ UInt16($0).map { $0 < 32768 } == true }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return replay
+    }
+
 }

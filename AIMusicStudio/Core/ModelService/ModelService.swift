@@ -4,8 +4,8 @@ import CryptoKit
 import Foundation
 
 protocol ModelServiceProtocol {
-    var ready: Bool { get }
-    func install(update: @escaping @Sendable (Int, Int) async -> Void) async throws
+    func ready(_ model: MusicModel) -> Bool
+    func install(_ model: MusicModel, update: @escaping @Sendable (Int, Int) async -> Void) async throws
 }
 
 struct ModelFile {
@@ -26,13 +26,13 @@ struct ModelFile {
 final class ModelService {
 
     // MARK: - Properties
-    private let files: [ModelFile]
+    private let miniMaxFiles: [ModelFile]
 
     // MARK: - Init/Deinit
     init() {
         let path = Bundle.main.url(forResource: "Models", withExtension: "tsv")
         let contents = path.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? String.empty
-        files = contents.split(separator: "\n").compactMap { line in
+        miniMaxFiles = contents.split(separator: "\n").compactMap { line in
             let fields = line.split(separator: " ")
             guard fields.count == 3, let size = Int(fields[1]) else {
                 return nil
@@ -62,20 +62,23 @@ final class ModelService {
 // MARK: - ModelServiceProtocol
 extension ModelService: ModelServiceProtocol {
 
-    var ready: Bool {
-        files.count == Constants.count && files.allSatisfy(\.installed)
+    func ready(_ model: MusicModel) -> Bool {
+        let files = model == .yue ? YueWeights.files : miniMaxFiles
+        return files.count == model.fileCount && files.allSatisfy(\.installed)
     }
 
-    func install(update: @escaping @Sendable (Int, Int) async -> Void) async throws {
+    func install(_ model: MusicModel, update: @escaping @Sendable (Int, Int) async -> Void) async throws {
+        let files = model == .yue ? YueWeights.files : miniMaxFiles
+        let base = model == .yue ? YueWeights.base : Constants.base
         let manager = FileManager.default
         try manager.createDirectory(at: StudioPaths.models, withIntermediateDirectories: true)
-        guard files.count == Constants.count else {
+        guard files.count == model.fileCount else {
             throw CocoaError(.fileReadCorruptFile)
         }
         for (index, file) in files.enumerated() where file.installed == false {
             try Task.checkCancellation()
             await update(index + 1, files.count)
-            guard let url = URL(string: Constants.base + file.name) else {
+            guard let url = URL(string: base + file.name) else {
                 throw URLError(.badURL)
             }
             let (temporary, response) = try await URLSession.shared.download(from: url)
@@ -94,7 +97,6 @@ extension ModelService: ModelServiceProtocol {
 }
 
 private enum Constants {
-    static let count = 5
     static let blockSize = 4 * 1024 * 1024
     static let base = "https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF/resolve/d4f7a6402a4ca10c8b3ca2f648c8a46c103558bc/"
 }

@@ -7,10 +7,56 @@ import XCTest
 final class RenderTests: XCTestCase {
 
     @MainActor
+    func testEmbeddedYue() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STUDIO_YUE"] == "1")
+        let repository = TestLibrary()
+        let provider = StudioProvider(process: ProcessService(), models: ModelService(), player: PlayerService(), library: repository)
+        provider.activate()
+        provider.select(.yue)
+        try XCTSkipUnless(provider.state.ready)
+        var draft = Draft()
+        draft.model = .yue
+        draft.mode = .melody
+        draft.style = "Warm electric piano, instrumental pop"
+        draft.steps = 12
+        draft.duration = 4
+        draft.seed = 74
+        defer {
+            provider.cancel()
+            for song in provider.state.songs {
+                try? FileManager.default.removeItem(at: song.audio.deletingLastPathComponent())
+            }
+        }
+        let phases = await render(provider) {
+            provider.generate(draft)
+        }
+        XCTAssertEqual(phases, [.score, .compose, .render, .decode])
+        let first = try XCTUnwrap(provider.state.current)
+        let replay = try await repository.yueReplay(for: first)
+        XCTAssertFalse((replay.abc ?? "").isEmpty)
+        XCTAssertGreaterThan(try WaveformParser.peaks(url: first.audio).max() ?? 0, 0)
+        var longer = Revision(source: first, kind: .extend)
+        longer.duration = 6
+        _ = await render(provider) {
+            provider.revise(longer)
+        }
+        let extended = try XCTUnwrap(provider.state.current)
+        let continuation = try await repository.codes(for: extended)
+        XCTAssertTrue(continuation.hasPrefix(replay.semanticTokens + ","))
+        _ = await render(provider) {
+            provider.revise(Revision(source: first, kind: .remaster))
+        }
+        let master = try XCTUnwrap(provider.state.current)
+        let codes = try await repository.codes(for: master)
+        XCTAssertEqual(codes, replay.semanticTokens)
+        XCTAssertEqual(provider.state.songs.count, 3)
+    }
+
+    @MainActor
     func testEmbeddedRender() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["STUDIO_RENDER"] == "1")
         let models = ModelService()
-        XCTAssertTrue(models.ready)
+        XCTAssertTrue(models.ready(.miniMax))
         let provider = StudioProvider(
             process: ProcessService(),
             models: models,

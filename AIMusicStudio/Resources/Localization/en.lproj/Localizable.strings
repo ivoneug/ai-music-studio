@@ -77,3 +77,17 @@
 "edit.analyzing" = "Analyzing audio…";
 "edit.history" = "Prompt and seed history";
 "edit.resetSeed" = "Restore original seed";
+
+"studio.model" = "Music model";
+"studio.installYue" = "Download YuE2 (4.34 GB)";
+"studio.modelCard" = "Model details";
+"studio.composition" = "Composition";
+"studio.autoScore" = "Auto";
+"studio.melody" = "Melody";
+"studio.direct" = "Direct";
+"studio.compositionHelp" = "Auto plans melody and chords. Melody plans notes only. Direct skips the score.";
+"studio.continueSong" = "Continue";
+"studio.continueNote" = "Choose the total length. YuE2 keeps the original musical tokens and writes the rest. The sound of the opening may change.";
+"studio.yueRemaster" = "Render the same musical tokens with more synthesis steps.";
+"stage.score" = "Writing score · token limit";
+"stage.yueDecode" = "Decoding audio";

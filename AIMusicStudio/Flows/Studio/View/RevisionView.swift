@@ -15,7 +15,14 @@ struct RevisionView: View {
     }
 
     private var title: String {
-        extending ? Localizations.Studio.extend : Localizations.Studio.remaster
+        extending ? selection.source.draft.extendTitle : Localizations.Studio.remaster
+    }
+
+    private var note: String {
+        if selection.source.draft.engine == .yue {
+            return extending ? Localizations.Studio.continueNote : Localizations.Studio.yueRemaster
+        }
+        return extending ? Localizations.Studio.extendNote : Localizations.Studio.remasterNote
     }
 
     // MARK: - Layout
@@ -30,11 +37,11 @@ struct RevisionView: View {
                 Label("\(Localizations.Studio.seed) \(String(selection.source.draft.resolvedSeed))", systemImage: "lock.fill")
                     .foregroundStyle(.secondary)
             }
-            Text(extending ? Localizations.Studio.extendNote : Localizations.Studio.remasterNote)
+            Text(note)
                 .fixedSize(horizontal: false, vertical: true)
             if extending {
                 Text(Localizations.Studio.duration).font(.headline)
-                DurationView(seconds: $selection.duration, minimum: selection.source.draft.targetDuration + 1)
+                DurationView(seconds: $selection.duration, minimum: selection.source.length + 1)
             }
             Picker(Localizations.Studio.quality, selection: $selection.steps) {
                 if extending {
@@ -66,6 +73,10 @@ struct RevisionView: View {
 }
 
 extension Draft {
+
+    var extendTitle: String {
+        engine == .yue ? Localizations.Studio.continueSong : Localizations.Studio.extend
+    }
 
     var qualityTitle: String {
         switch steps {

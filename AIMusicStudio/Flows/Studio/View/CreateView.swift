@@ -84,6 +84,19 @@ struct CreateView: View {
                     Text(Localizations.Studio.duration)
                     DurationView(seconds: $model.draft.duration)
                 }
+                if model.draft.engine == .yue {
+                    GridRow {
+                        Text(Localizations.Studio.composition)
+                        Picker(Localizations.Studio.composition, selection: $model.draft.mode) {
+                            ForEach(Composition.allCases, id: \.self) { mode in
+                                Text(mode.title).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .help(Localizations.Studio.compositionHelp)
+                    }
+                }
                 GridRow {
                     Text(Localizations.Studio.quality)
                     Picker(Localizations.Studio.quality, selection: $model.draft.steps) {
@@ -155,7 +168,7 @@ struct CreateView: View {
                 model.install()
             }
         } label: {
-            Label(model.state.ready ? Localizations.Studio.generate : Localizations.Studio.install, systemImage: "waveform")
+            Label(model.state.ready ? Localizations.Studio.generate : model.draft.engine.installTitle, systemImage: "waveform")
                 .font(.headline)
                 .padding(.horizontal, Margin.x12)
                 .padding(.vertical, Margin.x3)

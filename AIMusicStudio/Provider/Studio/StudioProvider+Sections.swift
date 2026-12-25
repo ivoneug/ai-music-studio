@@ -16,7 +16,7 @@ extension StudioProvider {
     }
 
     func reinterpret(_ source: Song, edit: SectionEdit) {
-        guard state.busy == false, state.ready, edit.valid,
+        guard source.draft.engine == .miniMax, state.installed.contains(.miniMax), state.busy == false, edit.valid,
               state.songs.contains(where: { $0.id == source.id }) else {
             return
         }
