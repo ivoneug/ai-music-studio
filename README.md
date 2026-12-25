@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md) · [Roadmap (in Russian)](ROADMAP.md)
 
-A native macOS app for generating music locally with MiniMax Music 3 and YuE2 on Apple Silicon.
+A native macOS app for generating music locally with YuE2 and MiniMax Music 3 on Apple Silicon.
 Describe a sound, try a few short drafts, then turn your favorite into a full-length track
 and export it as a WAV file. Once the model is installed, you can work offline.
 
@@ -25,27 +25,46 @@ and export it as a WAV file. Once the model is installed, you can work offline.
 You need a Mac with Apple Silicon and macOS 14 or later. To build the app from source,
 follow the [build instructions](#building).
 
-Select an engine in the upper-right menu and download its weights in the app.
-The optional `./Scripts/models.sh` installer only downloads MiniMax.
-Use one installer at a time. Both verify each file against its SHA-256 checksum.
+**YuE2 is selected by default.** Choose **Download YuE2 (4.34 GB)** in **Create**.
+To use MiniMax Music 3, switch engines in the upper-right menu and download its weights.
+Each engine has its own files. You can install either one or both.
 
-The [GGUF weights](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) take up 9.97 GB
-and are distributed separately under the [MiniMax license](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE).
-The app stores everything under `~/Library/Application Support/AIMusicStudio/`.
-`Models/` holds the weights. `Library/` holds the audio and generation requests, including prompts and lyrics.
+| Engine | Download | Library actions |
+| --- | --- | --- |
+| [YuE2](https://huggingface.co/Serveurperso/YuE2-GGUF) | 4.34 GB | Re-render, Continue, Remaster |
+| [MiniMax Music 3](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) | 9.97 GB | Reinterpret, Extend, Remaster |
 
-## YuE2
+The optional `./Scripts/models.sh` installer downloads MiniMax only. Use one installer at a time.
+Both installers verify downloaded files with SHA-256. See the [MiniMax license](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE).
 
-[YuE2 weights](https://huggingface.co/Serveurperso/YuE2-GGUF) take 4.34 GB. The app runs
-[yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp) locally and saves stereo WAV at 48 kHz.
-**Auto** plans melody and chords, **Melody** plans notes only and **Direct** skips the score.
-The library stores the generated score when available and the semantic tokens in `track.json`.
-**Re-render** saves a separate take with a new acoustic seed. Enter a value or roll the dice.
-The score, semantic tokens, composition seed and quality stay fixed. Both vocals and instruments
-can sound different. Use **Re-render** again on a saved take to try another seed.
-**Continue** keeps the track’s tokens and writes up to the new total duration.
-Rendering the full track again can change how the opening sounds. **Remaster** reuses all tokens.
-**Reinterpret** is currently available for MiniMax only.
+The app stores weights in `~/Library/Application Support/AIMusicStudio/Models/`.
+The adjacent `Library/` folder holds audio, prompts, lyrics and generation settings.
+**Use these settings** restores the track’s engine and locks its composition seed.
+Older tracks without an engine label open as MiniMax tracks.
+
+## Your first track with YuE2
+
+1. In **Create**, describe the sound. Try *warm electric piano, restrained drums, 1980s pop*.
+   For a song, turn off **Instrumental** and enter lyrics.
+2. Start with **Composition → Auto**, **15 seconds** and **Fast**, then click **Generate music**.
+   Auto plans melody and chords. **Melody** plans notes only. **Direct** skips the score.
+3. In **Library** or **Favorites**, choose an action on the take you like.
+   Each action creates a separate track and keeps the original.
+
+| Goal | Action | What changes |
+| --- | --- | --- |
+| Try a different performance | **Re-render** | Enter a new **Acoustic seed** or roll the dice. Quality and duration stay fixed, even on High. |
+| Turn a draft into a longer song | **Continue** | Set the total length. Choosing 60 seconds for a 15-second draft adds 45 seconds. |
+| Render at higher quality | **Remaster** | Increase synthesis steps while keeping both seeds. Available on Fast and Standard tracks. |
+
+YuE2 saves stereo WAV at 48 kHz. In `track.json` it stores the score when available and a sequence
+of musical codes called semantic tokens. **Re-render** and **Remaster** reuse the entire sequence.
+**Continue** keeps those tokens at the start and writes more. All three render the full audio again,
+so both the vocals and the backing can sound different.
+
+For example, if you like the melody but a word sounds doubled, try **Re-render**.
+The composition seed (`lm_seed`) stays fixed and only the acoustic seed (`seed`) changes.
+You can compare takes in the library and continue or remaster your favorite with its acoustic seed.
 
 ## From draft to final track with MiniMax
 
@@ -92,7 +111,7 @@ It cannot reproduce the exact WAV crossfade.
 
 ## Performance
 
-One run on an M3 Pro with 18 GB of unified memory, using Standard quality and a fixed seed.
+One MiniMax run on an M3 Pro with 18 GB of unified memory, using Standard quality and a fixed seed.
 
 | Target length | Elapsed time | Peak process memory |
 | --- | --- | --- |
@@ -138,14 +157,14 @@ xcodebuild -project AIMusicStudio.xcodeproj -scheme AIMusicStudio \
 To include the end-to-end tests, install the model and prefix the `xcodebuild` command with
 `TEST_RUNNER_STUDIO_RENDER=1`. The tests run in a temporary directory and cover
 extension, remastering, section generation, preview and preservation of the untouched WAV samples.
-For YuE2 generation, continuation and remaster tests, use `TEST_RUNNER_STUDIO_YUE=1`.
+For YuE2 generation, re-rendering, continuation and remaster tests, use `TEST_RUNNER_STUDIO_YUE=1`.
 Live tests are skipped by default.
 
 ## Architecture
 
 SwiftUI and AppKit handle the interface, Combine delivers state updates and AVFoundation plays audio.
-The app runs [minimaxmusic.cpp](https://github.com/ServeurpersoCom/minimaxmusic.cpp) as a local
-process using GGML and Metal. No HTTP server is required.
+The app runs [yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp) or
+[minimaxmusic.cpp](https://github.com/ServeurpersoCom/minimaxmusic.cpp) locally using GGML and Metal. No HTTP server is required.
 
 Views call view models, which delegate to providers backed by core services and repositories.
 See [AGENTS.md](AGENTS.md) for the project conventions (in Russian).
