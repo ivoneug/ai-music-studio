@@ -3,8 +3,10 @@
 import Foundation
 
 enum MusicModel: String, Codable, CaseIterable {
-    case miniMax
     case yue
+    case miniMax
+
+    static let defaultModel = MusicModel.yue
 
     var title: String {
         self == .yue ? "YuE2" : "MiniMax Music 3"

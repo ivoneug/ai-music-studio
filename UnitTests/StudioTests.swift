@@ -27,6 +27,7 @@ final class StudioTests: XCTestCase {
         draft.style = "piano"
         draft.lyrics = "hidden"
         let request = try XCTUnwrap(JSONSerialization.jsonObject(with: draft.requestData()) as? [String: Any])
+        XCTAssertEqual(request["cot"] as? String, "full")
         XCTAssertEqual(request["lyrics"] as? String, "[Instrumental]")
         XCTAssertEqual(request["output_format"] as? String, "wav16")
         XCTAssertEqual(request["duration"] as? Int, 15)
@@ -41,7 +42,7 @@ final class StudioTests: XCTestCase {
     }
 
     func testDurationLimitsAndContext() throws {
-        var draft = Draft()
+        var draft = Draft(model: .miniMax)
         draft.style = "piano"
         for value in [4, 15, 127, 240, 299, 300, 0] {
             draft.duration = value

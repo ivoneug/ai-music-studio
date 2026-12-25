@@ -120,14 +120,15 @@ final class SectionTests: XCTestCase {
     }
 
     func testReinterpretKeepsOriginalLyricsAndExactCaption() throws {
-        let source = Song(id: UUID(), date: Date(), title: "Test", draft: Draft(lyrics: "Verse", instrumental: false, steps: 60))
+        let original = Draft(lyrics: "Verse", instrumental: false, steps: 60, model: .miniMax)
+        let source = Song(id: UUID(), date: Date(), title: "Test", draft: original)
         let edit = SectionEdit(range: 0..<271, prompt: "Electric piano", seed: 102, fade: 0.32)
         let draft = edit.draft(for: source)
         XCTAssertEqual(draft.steps, 60)
         XCTAssertEqual(draft.lyrics, "Verse")
         XCTAssertEqual(draft.duration, 11)
         XCTAssertEqual(draft.seed, 102)
-        let data = try Draft().requestData(audioCodes: "1", caption: edit.prompt)
+        let data = try Draft(model: .miniMax).requestData(audioCodes: "1", caption: edit.prompt)
         let request = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(request["caption"] as? String, edit.prompt)
         XCTAssertEqual(request["lyrics"] as? String, "[Instrumental]")

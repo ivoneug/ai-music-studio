@@ -48,10 +48,11 @@ struct Draft: Codable, Equatable {
     var steps = 30
     var seed: UInt32?
     var acousticSeed: UInt32?
-    var model: MusicModel?
+    var model: MusicModel? = .defaultModel
     var composition: Composition?
 
     var engine: MusicModel {
+        // Songs saved before the model selector only used MiniMax.
         model ?? .miniMax
     }
 

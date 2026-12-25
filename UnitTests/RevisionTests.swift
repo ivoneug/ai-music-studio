@@ -29,8 +29,8 @@ final class RevisionTests: XCTestCase {
             provider.cancel()
         }
         XCTAssertTrue(provider.state.busy)
-        model.select(.yue)
-        XCTAssertEqual(provider.state.model, .miniMax)
+        model.select(.miniMax)
+        XCTAssertEqual(provider.state.model, .yue)
         model.draft.lyrics = "Late input"
         model.draft.style = "Rock"
         model.draft.instrumental = true
@@ -70,7 +70,7 @@ final class RevisionTests: XCTestCase {
     }
 
     func testRerenderPreservesCompositionAndChangesOnlyAcousticSeed() throws {
-        var draft = Draft()
+        var draft = Draft(model: .miniMax)
         draft.steps = 60
         draft.seed = 123
         draft.style = "Piano"
@@ -120,8 +120,9 @@ final class RevisionTests: XCTestCase {
             library: LibraryRepository()
         )
         let model = StudioViewModel(provider: provider, navigation: CurrentValueSubject(nil))
+        XCTAssertEqual(model.draft.engine, .yue)
+        XCTAssertEqual(provider.state.model, .yue)
         model.draft.style = "Soft piano"
-        model.select(.yue)
         model.draft.mode = .melody
         let song = Song(id: UUID(), date: Date(), title: "Test", draft: model.draft)
         model.select(.miniMax)
@@ -190,7 +191,7 @@ final class RevisionTests: XCTestCase {
     }
 
     func testSeedsAndReplayPayload() throws {
-        var draft = Draft()
+        var draft = Draft(model: .miniMax)
         draft.seed = 123456789
         let data = try draft.requestData(audioCodes: "1,2,3")
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])

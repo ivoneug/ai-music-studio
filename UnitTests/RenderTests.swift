@@ -12,10 +12,9 @@ final class RenderTests: XCTestCase {
         let repository = TestLibrary()
         let provider = StudioProvider(process: ProcessService(), models: ModelService(), player: PlayerService(), library: repository)
         provider.activate()
-        provider.select(.yue)
+        XCTAssertEqual(provider.state.model, .yue)
         try XCTSkipUnless(provider.state.ready)
         var draft = Draft()
-        draft.model = .yue
         draft.mode = .melody
         draft.style = "Warm electric piano, instrumental pop"
         draft.steps = 12
@@ -80,7 +79,8 @@ final class RenderTests: XCTestCase {
             library: TestLibrary()
         )
         provider.activate()
-        var draft = Draft()
+        provider.select(.miniMax)
+        var draft = Draft(model: .miniMax)
         draft.style = "Instrumental synthwave, analog bass and neon pads, 118 BPM"
         draft.duration = 4
         draft.steps = 12
@@ -127,8 +127,9 @@ final class RenderTests: XCTestCase {
         let repository = LibraryRepository()
         let provider = StudioProvider(process: ProcessService(), models: ModelService(), player: PlayerService(), library: repository)
         provider.activate()
+        provider.select(.miniMax)
         try XCTSkipUnless(provider.state.ready)
-        var draft = Draft()
+        var draft = Draft(model: .miniMax)
         draft.style = "Synthwave, 118 BPM"
         draft.steps = 12
         draft.duration = 4
