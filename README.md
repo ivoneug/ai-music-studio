@@ -97,6 +97,22 @@ the player without losing your position. Both tracks share the timeline up to th
 the shorter track. The player matches elapsed time, without adjusting tempo or aligning beats.
 Click **×** to keep listening to the active track at full length.
 
+## Albums
+
+Click **New album** in the sidebar and use **Add project** to build the track list.
+You can also right-click a project and choose **Add to album**. Drag rows or use
+the arrows to change the order. The star menu selects the project's master for
+every album that includes it. Removing a project from an album keeps its songs.
+
+To include a second take, choose **Add version** and select a recording from the project.
+You can also right-click a song in the library and choose **Add to album**. Pinned versions
+keep their place and recording when the project master changes. If a master and a pinned
+version point to the same recording, remove one entry or change the master before export.
+
+Click **Export WAV files** and choose a parent folder.
+The app creates a folder named after the album and copies the original WAV files
+in track order, starting with `01 - Title.wav`. Repeated exports get a new folder.
+
 ## Cover with melody and chords
 
 Choose **Cover** on a YuE2 or MiniMax track in **Library** or **Favorites**.
