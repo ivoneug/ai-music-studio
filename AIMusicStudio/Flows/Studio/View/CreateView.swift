@@ -93,12 +93,16 @@ struct CreateView: View {
                     editor($model.draft.lyrics, field: .lyrics, placeholder: Localizations.Studio.verse, height: 156)
                 }
             }
+            if model.draft.engine == .yue && model.preservation == .off {
+                ReferenceControl(model: model)
+                    .disabled(model.state.busy)
+            }
             Grid(alignment: .leading, horizontalSpacing: Margin.x10, verticalSpacing: Margin.x7) {
                 GridRow {
                     Text(Localizations.Studio.duration)
                     DurationView(seconds: $model.draft.duration)
                 }
-                if model.draft.engine == .yue {
+                if model.draft.engine == .yue && model.reference == nil {
                     GridRow {
                         Text(Localizations.Studio.composition)
                         composition
@@ -242,7 +246,7 @@ struct CreateView: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .frame(maxWidth: .infinity)
-        .disabled(model.state.ready && (model.draft.isValid == false || model.seed.value == nil))
+        .disabled(model.state.ready && (model.draft.isValid == false || model.referenceFits == false || model.seed.value == nil))
     }
 
     private func editor(_ text: Binding<String>, field: Field, placeholder: String, height: CGFloat) -> some View {

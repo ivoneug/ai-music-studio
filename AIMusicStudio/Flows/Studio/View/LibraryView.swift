@@ -270,7 +270,10 @@ struct LibraryView: View {
                     if song.draft.engine == .yue {
                         Text(song.draft.mode.title)
                     }
-                    if song.edit != nil {
+                    if let reference = song.reference {
+                        Label(reference.mode.title, systemImage: "waveform")
+                            .help(Localizations.Reference.title + " · " + reference.time)
+                    } else if song.edit != nil {
                         Text(Localizations.Edit.badge)
                     } else if let operation = song.operation {
                         Text(operation.title(for: song.draft))

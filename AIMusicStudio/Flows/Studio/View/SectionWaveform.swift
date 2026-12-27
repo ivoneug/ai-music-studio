@@ -9,6 +9,7 @@ struct SectionWaveform: View {
     let music: MusicAnalysis
     let preview: StudioPreview?
     let position: Double
+    var frameLimit: Int?
     @State private var dragging = false
     @State private var dragOrigin: Int?
 
@@ -60,12 +61,12 @@ struct SectionWaveform: View {
                         }
                         if let dragOrigin, scale > 0 {
                             let delta = Int((value.translation.width / scale * Double(SectionEdit.rate)).rounded())
-                            section.relocate(start: dragOrigin + delta, limit: music.lastFrame)
+                            section.relocate(start: dragOrigin + delta, limit: frameLimit ?? music.lastFrame)
                             return
                         }
                         let fraction = max(0, min(1, value.location.x / max(1, proxy.size.width)))
                         let frame = Int((fraction * music.duration * Double(SectionEdit.rate)).rounded())
-                        section.move(to: frame, limit: music.lastFrame)
+                        section.move(to: frame, limit: frameLimit ?? music.lastFrame)
                     }.onEnded { _ in
                         dragging = false
                         dragOrigin = nil
