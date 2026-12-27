@@ -25,7 +25,7 @@ and export it as a WAV file. Once the model is installed, you can work offline.
 You need a Mac with Apple Silicon and macOS 14 or later. To build the app from source,
 follow the [build instructions](#building).
 
-**YuE2 is selected by default.** Choose **Download YuE2 (4.34 GB)** in **Create**.
+**YuE2 is selected by default.** Choose **Download YuE2 (4.34 GB)** in **Home**.
 To use MiniMax Music 3, switch engines in the upper-right menu and download its weights.
 Each engine has its own files. You can install either one or both.
 
@@ -44,7 +44,13 @@ Older tracks without an engine label open as MiniMax tracks.
 
 ## Your first track with YuE2
 
-1. In **Create**, describe the sound. Try *warm electric piano, restrained drums, 1980s pop*.
+**Home** returns to the current draft. **New song** (⌘N) clears the editor and resets the seed.
+Use the return arrow in the library to copy a song’s settings. Choose **Preserve composition**
+to reuse the melody with or without chords. Choose audio, a compatible saved score or an ABC file.
+Click the source song above the title to adjust
+these options and transposition without losing your edits.
+
+1. In **Home**, describe the sound. Try *warm electric piano, restrained drums, 1980s pop*.
    For a song, turn off **Instrumental** and enter lyrics.
 2. Start with **Composition → Auto**, **15 seconds** and **Fast**, then click **Generate music**.
    Auto plans melody and chords. **Melody** plans notes only. **Direct** skips the score.
@@ -70,7 +76,8 @@ You can compare takes in the library and continue or remaster your favorite with
 
 Choose **Cover** on a YuE2 or MiniMax track in **Library** or **Favorites**.
 YuE2 creates a new arrangement using the original lyrics or instrumental setting.
-Pick a score source.
+Cover always uses both melody and chords. Edit **Cover title** to name the new track.
+A blank title keeps the original name. Pick a score source.
 
 - **From audio** transcribes the recording on your Mac. The first use may require
   an additional 1.01 GB for SheetSage2 and MERT. Use this for the performance you actually hear.
@@ -87,7 +94,7 @@ If no chords were detected, try another score source.
 
 ## From draft to final track with MiniMax
 
-1. In **Create**, enter your prompt and full lyrics. Try 15 seconds on **Fast**.
+1. In **Home**, enter your prompt and full lyrics. Try 15 seconds on **Fast**.
    Leave the seed unlocked to get a new variation with each run.
 2. When you like a take, lock the displayed seed. To return to an older take, choose
    **Use these settings** in the library. This restores the settings and locks the seed.
