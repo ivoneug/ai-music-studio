@@ -43,4 +43,26 @@ final class TranspositionTests: XCTestCase {
         XCTAssertThrowsError(try ScoreTransposer.apply(Transposition(semitones: 3), to: "K:none\nABC|"))
     }
 
+    @MainActor
+    func testCopyAndSwitchingOffClearShift() {
+        let provider = StudioProvider(
+            process: ProcessService(),
+            models: OfflineModels(),
+            player: PlayerService(),
+            library: LibraryRepository()
+        )
+        let model = StudioViewModel(provider: provider, navigation: CurrentValueSubject(nil))
+        let source = Song(id: UUID(), date: Date(), title: "Test", draft: Draft(style: "Pop", instrumental: false))
+        model.reuse(source)
+        model.preserve(.full)
+        model.transpose(Transposition(semitones: 7))
+        XCTAssertEqual(model.shift.semitones, 7)
+        model.preserve(.off)
+        XCTAssertEqual(model.shift, Transposition())
+        model.preserve(.melody)
+        model.transpose(Transposition(semitones: 12, target: .vocal))
+        model.reuse(source)
+        XCTAssertEqual(model.shift, Transposition())
+    }
+
 }

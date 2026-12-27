@@ -57,6 +57,10 @@ struct CreateView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: Margin.x10) {
+            if let source = model.copiedSong {
+                sourceSummary(source)
+                    .disabled(model.state.busy)
+            }
             TextField(Localizations.Studio.title, text: $model.draft.title)
                 .font(.title2.weight(.semibold))
                 .textFieldStyle(.plain)
@@ -87,14 +91,7 @@ struct CreateView: View {
                 if model.draft.engine == .yue {
                     GridRow {
                         Text(Localizations.Studio.composition)
-                        Picker(Localizations.Studio.composition, selection: $model.draft.mode) {
-                            ForEach(Composition.allCases, id: \.self) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .help(Localizations.Studio.compositionHelp)
+                        composition
                     }
                 }
                 GridRow {
@@ -117,6 +114,65 @@ struct CreateView: View {
         .frame(maxWidth: 760)
         .padding(Margin.x16)
         .frame(maxWidth: .infinity)
+    }
+
+    private var composition: some View {
+        HStack(spacing: Margin.x4) {
+            Picker(Localizations.Studio.composition, selection: Binding(
+                get: { model.preservation.mode ?? model.draft.mode },
+                set: { model.draft.mode = $0 }
+            )) {
+                ForEach(Composition.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(model.preservation != .off)
+            ModeHelpButton(title: Localizations.Studio.modeHelp) {
+                ForEach(Composition.allCases, id: \.self) { mode in
+                    ModeExplanation(title: mode.title, detail: mode.explanation)
+                }
+            }
+        }
+        .help(Localizations.Studio.compositionHelp)
+    }
+
+    private func sourceSummary(_ source: Song) -> some View {
+        Button(action: model.editCopy) {
+            HStack(spacing: Margin.x5) {
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: Margin.x2) {
+                    Text(Localizations.Copy.from(source.title))
+                        .font(.headline)
+                        .lineLimit(1)
+                    HStack(spacing: Margin.x4) {
+                        Text(model.preservation == .off ? Localizations.Copy.settingsOnly : model.preservation.title)
+                        if model.preservation != .off {
+                            Text("·")
+                            Text(model.score.source.title)
+                        }
+                        if model.shift.semitones != 0 {
+                            Text("·")
+                            Text(model.shift.target == .all ? Localizations.Transpose.all : Localizations.Transpose.vocal)
+                            Text(String(format: "%+d", model.shift.semitones)).monospacedDigit()
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundStyle(Color.accentColor)
+            }
+            .padding(Margin.x6)
+            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: Margin.x6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Localizations.Copy.settings)
     }
 
     private var seedControls: some View {

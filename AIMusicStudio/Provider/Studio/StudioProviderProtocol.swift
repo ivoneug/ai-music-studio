@@ -38,7 +38,7 @@ protocol StudioProviderProtocol: AnyObject {
     var state: StudioState { get }
     func activate()
     func select(_ model: MusicModel)
-    func generate(_ draft: Draft)
+    func generate(_ draft: Draft, preserving source: Song?, score: ScoreOptions)
     func revise(_ revision: Revision)
     func loadHistory(_ source: Song)
     func reinterpret(_ source: Song, edit: SectionEdit)

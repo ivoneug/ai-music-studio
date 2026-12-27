@@ -57,6 +57,29 @@ final class RenderTests: XCTestCase {
         let secondReplay = try await repository.yueReplay(for: second)
         let originalScore = try XCTUnwrap(sourceReplay.abc)
         XCTAssertEqual(secondReplay.abc, try ScoreTransposer.apply(cover.cover.score.shift, to: originalScore))
+        let model = StudioViewModel(provider: provider, navigation: CurrentValueSubject(nil))
+        model.reuse(source)
+        XCTAssertEqual(provider.state.model, .yue)
+        model.draft.style = "Soft piano"
+        for option in [Preservation.melody, .full] {
+            model.editCopy()
+            var options = try XCTUnwrap(model.copyOptions)
+            let shift = Transposition(semitones: option == .melody ? 5 : 7)
+            options.score = ScoreOptions(preservation: option, source: option == .melody ? .saved : .audio, shift: shift)
+            model.applyCopy(options)
+            let stages = await render(provider) {
+                model.generate()
+            }
+            XCTAssertEqual(stages.contains(.transcribe), option == .full)
+            XCTAssertFalse(stages.contains(.score))
+            let result = try XCTUnwrap(provider.state.current)
+            XCTAssertEqual(result.sourceID, source.id)
+            XCTAssertEqual(result.draft.style, model.draft.style)
+            XCTAssertEqual(result.draft.mode, option.mode)
+            let output = try await repository.yueReplay(for: result)
+            let expected = try option == .melody ? ScoreParser.melody(originalScore) : XCTUnwrap(replay.abc)
+            XCTAssertEqual(output.abc, try ScoreTransposer.apply(shift, to: expected))
+        }
         XCTAssertEqual(try Data(contentsOf: source.audio), original)
     }
 

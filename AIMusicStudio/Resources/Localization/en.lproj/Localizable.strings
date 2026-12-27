@@ -133,4 +133,12 @@
 "transpose.warning" = "The accompaniment stays in its original key. A shift other than an octave may clash with the chords.";
 "transpose.missing" = "No vocal notes found. Choose Whole song or set the shift to zero.";
 "transpose.unsupported" = "This score cannot be transposed. Check the key and notation or set the shift to zero.";
+"preserve.help" = "What can I preserve?";
+"copy.title" = "Copy song settings";
+"copy.settings" = "Source song settings";
+"copy.open" = "Open in editor";
+"copy.apply" = "Apply";
+"copy.from" = "Based on %@";
+"copy.settingsOnly" = "Settings only";
+"copy.switchEngine" = "Preserving the composition switches the editor to YuE2.";
 "cover.name" = "Cover title";

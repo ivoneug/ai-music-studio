@@ -7,7 +7,6 @@ struct StudioView: View {
     // MARK: - Properties
     @ObservedObject var model: StudioViewModel
     let section: RootCoordinator.NavigationEvent
-
     // MARK: - Layout
     var body: some View {
         NavigationSplitView {
@@ -26,6 +25,9 @@ struct StudioView: View {
                     settings
                 }
                 StudioFooter(model: model)
+            }
+            .sheet(item: $model.copyOptions) { options in
+                CopySongView(options: options, model: model)
             }
             .sheet(item: $model.revision) { selection in
                 if selection.kind == .cover {
@@ -221,7 +223,7 @@ struct StudioView: View {
                 }
                 .help(Localizations.Studio.like)
                 Button {
-                    model.reuse(song)
+                    model.beginCopy(song)
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }

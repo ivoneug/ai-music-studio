@@ -35,6 +35,31 @@ final class CoverTests: XCTestCase {
         XCTAssertThrowsError(try draft.requestData(operation: .cover, score: melody))
     }
 
+    @MainActor
+    func testPreservationResetsOnReuseAndRespectsBusyState() {
+        let provider = StudioProvider(
+            process: ProcessService(),
+            models: OfflineModels(),
+            player: PlayerService(),
+            library: LibraryRepository()
+        )
+        let model = StudioViewModel(provider: provider, navigation: CurrentValueSubject(nil))
+        let song = Song(id: UUID(), date: Date(), title: "Test", draft: Draft(style: "Pop", composition: .melody))
+        XCTAssertTrue(song.hasScore(for: .melody))
+        XCTAssertFalse(song.hasScore(for: .auto))
+        model.reuse(song)
+        XCTAssertEqual(model.preservation, .off)
+        model.preserve(.full)
+        XCTAssertEqual(model.preservation.mode, .auto)
+        provider.state.busy = true
+        model.preserve(.melody)
+        XCTAssertEqual(model.preservation, .full)
+        provider.state.busy = false
+        model.reuse(song)
+        XCTAssertNil(model.preservation.mode)
+        XCTAssertEqual(model.draft.mode, .melody)
+    }
+
     func testCoverTitleRoundTrip() throws {
         let source = Song(id: UUID(), date: Date(), title: "Original", draft: Draft(style: "Pop"))
         var cover = Revision(source: source, kind: .cover)

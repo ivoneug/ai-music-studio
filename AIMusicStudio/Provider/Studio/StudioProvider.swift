@@ -203,8 +203,18 @@ extension StudioProvider: StudioProviderProtocol {
         changes.send()
     }
 
-    func generate(_ draft: Draft) {
-        submit(draft, revision: nil)
+    func generate(_ draft: Draft, preserving source: Song? = nil, score: ScoreOptions = ScoreOptions()) {
+        guard let source else {
+            submit(draft, revision: nil)
+            return
+        }
+        guard draft.engine == .yue, draft.mode == score.preservation.mode, score.valid(for: source), state.model == .yue,
+              state.songs.contains(where: { $0.id == source.id }) else {
+            return
+        }
+        var revision = Revision(source: source, kind: .cover)
+        revision.cover.score = score
+        submit(draft, revision: revision)
     }
 
     func revise(_ revision: Revision) {
