@@ -301,6 +301,17 @@ final class StudioViewModel: ObservableObject {
         }
     }
 
+    func rename(_ song: Song, to title: String) -> Bool {
+        guard let updated = provider.rename(song, to: title) else {
+            return false
+        }
+        if copiedSong?.id == updated.id {
+            copiedSong = updated
+        }
+        state = provider.state
+        return true
+    }
+
     func favorite(_ song: Song) {
         provider.favorite(song)
     }

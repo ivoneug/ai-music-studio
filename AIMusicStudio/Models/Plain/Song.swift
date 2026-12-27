@@ -7,13 +7,18 @@ struct Song: Codable, Identifiable, Equatable {
     // MARK: - Properties
     let id: UUID
     let date: Date
-    let title: String
-    let draft: Draft
+    private(set) var title: String
+    private(set) var draft: Draft
     var favorite = false
     var sourceID: UUID?
     var operation: Revision.Kind?
     var edit: SectionEdit?
     var semanticFrames: Int?
+
+    mutating func rename(to name: String) {
+        title = name
+        draft.title = name
+    }
 
     var length: Int {
         guard let semanticFrames, draft.engine == .yue else {

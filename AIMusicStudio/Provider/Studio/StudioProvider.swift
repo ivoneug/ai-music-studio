@@ -288,12 +288,29 @@ extension StudioProvider: StudioProviderProtocol {
         }
     }
 
+    func rename(_ song: Song, to title: String) -> Song? {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.isEmpty == false else {
+            return nil
+        }
+        return updateSong(song) { current in
+            current.rename(to: name)
+        }
+    }
+
     func favorite(_ song: Song) {
+        _ = updateSong(song) { current in
+            current.favorite.toggle()
+        }
+    }
+
+    @MainActor
+    private func updateSong(_ song: Song, change: (inout Song) -> Void) -> Song? {
         guard let index = state.songs.firstIndex(where: { $0.id == song.id }) else {
-            return
+            return nil
         }
         var updated = state.songs[index]
-        updated.favorite.toggle()
+        change(&updated)
         do {
             try library.save(updated)
             state.songs[index] = updated
@@ -301,8 +318,10 @@ extension StudioProvider: StudioProviderProtocol {
                 state.current = updated
             }
             changes.send()
+            return updated
         } catch {
             report(error)
+            return nil
         }
     }
 

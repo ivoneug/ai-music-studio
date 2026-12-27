@@ -7,6 +7,10 @@ struct StudioView: View {
     // MARK: - Properties
     @ObservedObject var model: StudioViewModel
     let section: RootCoordinator.NavigationEvent
+    @State private var renaming: UUID?
+    @State private var editedTitle = String.empty
+    @FocusState private var titleFocus: UUID?
+
     // MARK: - Layout
     var body: some View {
         NavigationSplitView {
@@ -188,6 +192,70 @@ struct StudioView: View {
         .disabled(song.draft.steps >= 60)
     }
 
+    private func libraryTitle(_ song: Song) -> some View {
+        HStack(spacing: Margin.x3) {
+            if renaming == song.id {
+                TextField(Localizations.Studio.rename, text: $editedTitle)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($titleFocus, equals: song.id)
+                    .onAppear {
+                        titleFocus = song.id
+                    }
+                    .onSubmit {
+                        saveTitle(song)
+                    }
+                    .onExitCommand {
+                        renaming = nil
+                    }
+                Button {
+                    saveTitle(song)
+                } label: {
+                    Label(Localizations.Studio.saveTitle, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(Color.accentColor)
+                }
+                .help(Localizations.Studio.saveTitle)
+                .disabled(editedTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button {
+                    renaming = nil
+                } label: {
+                    Label(Localizations.Studio.cancel, systemImage: "xmark.circle")
+                }
+                .help(Localizations.Studio.cancel)
+            } else {
+                Text(song.title)
+                    .font(.headline)
+                    .onTapGesture(count: 2) {
+                        beginRename(song)
+                    }
+                Button {
+                    beginRename(song)
+                } label: {
+                    Label(Localizations.Studio.rename, systemImage: "pencil")
+                        .foregroundStyle(.secondary)
+                }
+                .help(Localizations.Studio.rename)
+                Text(song.date, style: .date)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .layoutPriority(-1)
+            }
+        }
+        .labelStyle(.iconOnly)
+    }
+
+    private func beginRename(_ song: Song) {
+        editedTitle = song.title
+        renaming = song.id
+    }
+
+    private func saveTitle(_ song: Song) {
+        if model.rename(song, to: editedTitle) {
+            renaming = nil
+        } else {
+            titleFocus = song.id
+        }
+    }
+
     private func library(_ songs: [Song], empty: String) -> some View {
         List(songs) { song in
             HStack(spacing: Margin.x6) {
@@ -199,12 +267,7 @@ struct StudioView: View {
                 }
                 .help(Localizations.Studio.play)
                 VStack(alignment: .leading) {
-                    HStack {
-                        Text(song.title).font(.headline)
-                        Text(song.date, style: .date)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    libraryTitle(song)
                     Text(song.draft.style).foregroundStyle(.secondary)
                     HStack(spacing: Margin.x3) {
                         Text(song.draft.engine.title)
@@ -253,6 +316,9 @@ struct StudioView: View {
             }
             .buttonStyle(.borderless)
             .padding(.vertical, Margin.x4)
+        }
+        .onChange(of: section) { _, _ in
+            renaming = nil
         }
         .overlay {
             if songs.isEmpty {

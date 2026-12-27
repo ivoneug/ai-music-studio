@@ -48,6 +48,7 @@ protocol StudioProviderProtocol: AnyObject {
     func install()
     func cancel()
     func trash(_ song: Song)
+    func rename(_ song: Song, to title: String) -> Song?
     func favorite(_ song: Song)
     func play(_ song: Song)
     func seek(_ seconds: TimeInterval)

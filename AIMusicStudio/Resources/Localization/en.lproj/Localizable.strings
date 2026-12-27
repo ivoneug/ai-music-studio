@@ -143,3 +143,5 @@
 "copy.settingsOnly" = "Settings only";
 "copy.switchEngine" = "Preserving the composition switches the editor to YuE2.";
 "cover.name" = "Cover title";
+"studio.rename" = "Rename song";
+"studio.saveTitle" = "Save title";

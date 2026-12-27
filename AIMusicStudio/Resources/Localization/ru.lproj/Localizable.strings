@@ -143,3 +143,5 @@
 "copy.settingsOnly" = "Только настройки";
 "copy.switchEngine" = "При сохранении композиции редактор переключится на YuE2.";
 "cover.name" = "Название кавера";
+"studio.rename" = "Переименовать песню";
+"studio.saveTitle" = "Сохранить название";
