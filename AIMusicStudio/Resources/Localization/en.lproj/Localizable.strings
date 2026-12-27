@@ -191,3 +191,25 @@
 "library.compare" = "Compare two tracks at the same playback position";
 "library.choose" = "Select two tracks for A/B comparison";
 "library.end" = "End comparison";
+
+"albums.title" = "Albums";
+"albums.new" = "New album";
+"albums.rename" = "Rename album";
+"albums.create" = "Create album";
+"albums.delete" = "Delete album";
+"albums.deleteNote" = "Delete “%@”? All projects and songs will remain in the library.";
+"albums.name" = "Album name";
+"albums.add" = "Add project";
+"albums.addTo" = "Add to album";
+"albums.remove" = "Remove from album";
+"albums.up" = "Move up";
+"albums.down" = "Move down";
+"albums.missing" = "Choose a master for every project before exporting.";
+"albums.choose" = "Choose master";
+"albums.export" = "Export WAV files";
+"albums.open" = "Open empty project";
+"albums.empty" = "No tracks yet";
+"albums.hint" = "Add a project to follow its master or add a specific version to keep that recording.";
+"albums.addVersion" = "Add version";
+"albums.fixed" = "Pinned version";
+"albums.duplicate" = "The same recording appears twice. Remove one entry or choose another master.";

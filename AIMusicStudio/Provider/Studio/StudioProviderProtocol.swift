@@ -41,6 +41,7 @@ protocol StudioProviderProtocol: AnyObject {
     var state: StudioState { get }
     func activate()
     func select(_ model: MusicModel)
+    func exportAlbum(_ id: UUID, to folder: URL) async throws -> URL
     func changeProject(_ change: ProjectChange) -> Bool
     func generate(_ draft: Draft, copying source: Song?, score: ScoreOptions, destination: ProjectDestination)
     func revise(_ revision: Revision)

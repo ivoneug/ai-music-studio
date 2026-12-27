@@ -5,6 +5,14 @@ import Foundation
 @MainActor
 extension StudioProvider {
 
+    func exportAlbum(_ id: UUID, to folder: URL) async throws -> URL {
+        guard let album = state.catalog.album(id) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let export = try AlbumExport(album: album, catalog: state.catalog, songs: state.songs)
+        return try await export.write(in: folder)
+    }
+
     func loadProjects() throws {
         state.projectsReady = false
         var catalog = try library.loadCatalog()
