@@ -72,6 +72,20 @@ For example, if you like the melody but a word sounds doubled, try **Re-render**
 The composition seed (`lm_seed`) stays fixed and only the acoustic seed (`seed`) changes.
 You can compare takes in the library and continue or remaster your favorite with its acoustic seed.
 
+## Projects and versions
+
+In **Library**, click **Select**, check the tracks and choose **Move to project**.
+**Related versions** preselects tracks linked by their source IDs. Review the selection
+and choose a new or existing project. Tracks with matching titles are never grouped by name.
+
+Open a project in the sidebar to expand or collapse branches. Right-click a song or use **Manage**
+to choose an **Original** for new versions and a **Master** for release. They can be the same track.
+Favorites are independent. If the first group has one root, it becomes the original automatically.
+
+Covers, continuations, remasters, re-renders and section edits inherit their source project.
+The copy dialog lets you change the destination or start a new project.
+Deleting a project leaves all tracks in the library. Deleting a parent keeps its versions.
+
 ## Cover with melody and chords
 
 Choose **Cover** on a YuE2 or MiniMax track in **Library** or **Favorites**.
