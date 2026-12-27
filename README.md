@@ -86,6 +86,17 @@ Covers, continuations, remasters, re-renders and section edits inherit their sou
 The copy dialog lets you change the destination or start a new project.
 Deleting a project leaves all tracks in the library. Deleting a parent keeps its versions.
 
+## Search and compare versions
+
+Search **Library**, **Favorites** or a project by title, prompt, lyrics or notes.
+Combine filters for engine, quality and generation type. Search includes collapsed branches.
+Click the note icon beside a title to save a note for that version. Save an empty note to remove it.
+
+Click **A/B**, select two tracks and click **A/B** again. Switch between **A** and **B** in
+the player without losing your position. Both tracks share the timeline up to the end of
+the shorter track. The player matches elapsed time, without adjusting tempo or aligning beats.
+Click **×** to keep listening to the active track at full length.
+
 ## Cover with melody and chords
 
 Choose **Cover** on a YuE2 or MiniMax track in **Library** or **Favorites**.
