@@ -8,11 +8,22 @@ struct ProjectNameView: View {
     @State var form: ProjectSheet
     @ObservedObject var model: StudioViewModel
 
+    private var title: String {
+        if form.isAlbum {
+            return form.editing == nil ? Localizations.Albums.new : Localizations.Albums.rename
+        }
+        return form.editing == nil ? Localizations.Projects.new : Localizations.Projects.rename
+    }
+
+    private var create: String {
+        form.isAlbum ? Localizations.Albums.create : Localizations.Projects.create
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Margin.x8) {
-            Text(form.editing == nil ? Localizations.Projects.new : Localizations.Projects.rename)
+            Text(title)
                 .font(.title2.bold())
-            TextField(Localizations.Projects.name, text: $form.name)
+            TextField(form.isAlbum ? Localizations.Albums.name : Localizations.Projects.name, text: $form.name)
                 .textFieldStyle(.roundedBorder)
             if form.tracks.isEmpty == false {
                 Text(Localizations.Projects.selected(form.tracks.count)).foregroundStyle(.secondary)
@@ -23,7 +34,7 @@ struct ProjectNameView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
-                Button(form.editing == nil ? Localizations.Projects.create : Localizations.Copy.apply) {
+                Button(form.editing == nil ? create : Localizations.Copy.apply) {
                     model.saveProject(form)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -42,6 +53,17 @@ struct ProjectMenu: View {
     @ObservedObject var model: StudioViewModel
 
     var body: some View {
+        Menu(Localizations.Albums.addTo) {
+            Button(Localizations.Albums.new) {
+                model.editAlbum(adding: .master(project.id))
+            }
+            ForEach(model.state.catalog.albums) { album in
+                Button(album.name) {
+                    model.order(album, entries: album.entries + [.master(project.id)])
+                }
+                .disabled(album.entries.contains(.master(project.id)))
+            }
+        }
         Button(Localizations.Projects.rename) {
             model.renameProject(project)
         }

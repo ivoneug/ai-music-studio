@@ -12,6 +12,8 @@ final class StudioViewModel: ObservableObject {
     @Published private(set) var peaks: [CGFloat] = []
     @Published private var storedDraft = Draft()
     @Published private(set) var seed = SeedSelection()
+    @Published var albumExport: Task<Void, Never>?
+    @Published var pendingAlbumDeletion: MusicAlbum?
     @Published var projectSheet: ProjectSheet?
     @Published var pendingProjectDeletion: MusicProject?
     @Published private(set) var destination = ProjectDestination.unassigned

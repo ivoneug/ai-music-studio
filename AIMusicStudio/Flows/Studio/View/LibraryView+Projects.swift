@@ -130,6 +130,18 @@ extension LibraryView {
 
     @ViewBuilder
     func trackMenu(_ song: Song) -> some View {
+        Menu(Localizations.Albums.addTo) {
+            Button(Localizations.Albums.new) {
+                model.editAlbum(adding: .version(song.id))
+            }
+            ForEach(model.state.catalog.albums) { album in
+                Button(album.name) {
+                    model.order(album, entries: album.entries + [.version(song.id)])
+                }
+                .disabled(album.containsVersion(song.id, in: model.state.catalog))
+            }
+        }
+        .disabled(model.canOrganize == false)
         Button(Localizations.Library.note) {
             noteSong = song
         }

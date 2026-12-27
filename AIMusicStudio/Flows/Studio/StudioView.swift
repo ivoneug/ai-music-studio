@@ -21,6 +21,10 @@ struct StudioView: View {
                         .id(model.draftID)
                 case .library, .favorites, .project:
                     LibraryView(model: model, section: section)
+                case .album(let id):
+                    if let album = model.state.catalog.album(id) {
+                        AlbumView(model: model, album: album)
+                    }
                 case .settings:
                     settings
                 }
@@ -64,6 +68,17 @@ struct StudioView: View {
             } message: { project in
                 Text(Localizations.Projects.deleteNote(project.name))
             }
+            .alert(Localizations.Albums.delete, isPresented: Binding(
+                get: { model.pendingAlbumDeletion != nil },
+                set: { if $0 == false { model.pendingAlbumDeletion = nil } }
+            ), presenting: model.pendingAlbumDeletion) { album in
+                Button(Localizations.Albums.delete, role: .destructive) {
+                    model.changeProject(.album(.delete(album.id)))
+                }
+                Button(Localizations.Studio.cancel, role: .cancel) {}
+            } message: { album in
+                Text(Localizations.Albums.deleteNote(album.name))
+            }
             .navigationTitle(navigationTitle)
             .toolbar {
                 if #available(macOS 26.0, *) {
@@ -83,6 +98,9 @@ struct StudioView: View {
     private var navigationTitle: String {
         if case .project(let id) = section, let project = model.state.catalog.project(id) {
             return project.name
+        }
+        if case .album(let id) = section, let album = model.state.catalog.album(id) {
+            return album.name
         }
         return section.label
     }
@@ -111,6 +129,24 @@ struct StudioView: View {
             ForEach([RootCoordinator.NavigationEvent.home, .library, .favorites, .settings], id: \.self) { item in
                 Label(item.label, systemImage: item.symbol)
                     .tag(item)
+            }
+            Section(Localizations.Albums.title) {
+                ForEach(model.state.catalog.albums) { album in
+                    Label(album.name, systemImage: "square.stack")
+                        .lineLimit(1)
+                        .badge(album.entries.count)
+                        .tag(RootCoordinator.NavigationEvent.album(album.id))
+                        .contextMenu {
+                            AlbumMenu(model: model, album: album)
+                        }
+                }
+                Button {
+                    model.editAlbum()
+                } label: {
+                    Label(Localizations.Albums.new, systemImage: "plus.square.on.square")
+                }
+                .buttonStyle(.plain)
+                .disabled(model.canOrganize == false)
             }
             Section(Localizations.Projects.title) {
                 ForEach(model.state.catalog.projects) { project in
@@ -201,6 +237,8 @@ private extension RootCoordinator.NavigationEvent {
 
     var label: String {
         switch self {
+        case .album:
+            return Localizations.Albums.title
         case .project:
             return Localizations.Projects.title
         case .home:
@@ -216,6 +254,8 @@ private extension RootCoordinator.NavigationEvent {
 
     var symbol: String {
         switch self {
+        case .album:
+            return "square.stack"
         case .project:
             return "folder"
         case .home:

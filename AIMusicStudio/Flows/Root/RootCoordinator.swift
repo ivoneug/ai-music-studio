@@ -9,6 +9,7 @@ final class RootCoordinator: ObservableObject {
     // MARK: - Nested types
     enum NavigationEvent: Hashable {
         case project(UUID)
+        case album(UUID)
         case home
         case library
         case favorites

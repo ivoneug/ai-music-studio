@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Evgeniy Ivon. All rights reserved.
 
-import Foundation
+import AppKit
 
 struct ProjectSheet: Identifiable {
     let id = UUID()
     var name = String.empty
     var tracks = Set<UUID>()
     var editing: UUID?
+    var isAlbum = false
+    var initialEntry: AlbumEntry?
 }
 
 extension StudioViewModel {
@@ -49,7 +51,9 @@ extension StudioViewModel {
     }
 
     func saveProject(_ form: ProjectSheet) {
-        if let id = form.editing {
+        if form.isAlbum {
+            saveAlbum(form)
+        } else if let id = form.editing {
             if changeProject(.rename(id, form.name)) {
                 projectSheet = nil
             }
@@ -68,6 +72,9 @@ extension StudioViewModel {
             return false
         }
         syncProjects()
+        if case .album(.delete(let id)) = change, navigation.value == .album(id) {
+            open(.library)
+        }
         if case .delete(let id) = change {
             if destination == .project(id) {
                 chooseDestination(.unassigned)
@@ -111,6 +118,57 @@ extension StudioViewModel {
             score: score,
             destination: destination
         )
+    }
+
+}
+
+extension StudioViewModel {
+
+    func editAlbum(_ album: MusicAlbum? = nil, adding entry: AlbumEntry? = nil) {
+        projectSheet = ProjectSheet(name: album?.name ?? .empty, editing: album?.id, isAlbum: true, initialEntry: entry)
+    }
+
+    private func saveAlbum(_ form: ProjectSheet) {
+        if let id = form.editing {
+            if changeProject(.album(.rename(id, form.name))) {
+                projectSheet = nil
+            }
+        } else {
+            let album = MusicAlbum(name: form.name, entries: form.initialEntry.map { [$0] } ?? [])
+            if changeProject(.album(.create(album))) {
+                projectSheet = nil
+                open(.album(album.id))
+            }
+        }
+    }
+
+    func order(_ album: MusicAlbum, entries: [AlbumEntry]) {
+        changeProject(.album(.order(album.id, entries)))
+    }
+
+    func exportAlbum(_ album: MusicAlbum) {
+        guard albumExport == nil else {
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = Localizations.Albums.export
+        guard panel.runModal() == .OK, let parent = panel.url else {
+            return
+        }
+        albumExport = Task {
+            defer { albumExport = nil }
+            do {
+                let folder = try await provider.exportAlbum(album.id, to: parent)
+                NSWorkspace.shared.activateFileViewerSelecting([folder])
+            } catch is CancellationError {
+                return
+            } catch {
+                provider.report(error)
+            }
+        }
     }
 
 }
