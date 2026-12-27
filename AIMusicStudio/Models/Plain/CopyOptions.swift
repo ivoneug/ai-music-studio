@@ -10,5 +10,8 @@ struct CopyOptions: Identifiable {
     let instrumental: Bool
     let engine: MusicModel
     var score = ScoreOptions()
+    var destination = ProjectDestination.inherit
+    var creatingProject = false
+    var projectName = String.empty
 
 }

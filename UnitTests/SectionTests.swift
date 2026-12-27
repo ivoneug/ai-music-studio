@@ -190,7 +190,11 @@ final class SectionTests: XCTestCase {
         Array(repeating: String(value), count: frames * 8).joined(separator: ",")
     }
 
-    private func wav(value: Int16, seconds: Int) -> Data {
+}
+
+extension XCTestCase {
+
+    func wav(value: Int16, seconds: Int) -> Data {
         let size = seconds * 16000
         var result = Data("RIFF".utf8)
         result.append(contentsOf: withUnsafeBytes(of: UInt32(36 + size).littleEndian, Array.init))

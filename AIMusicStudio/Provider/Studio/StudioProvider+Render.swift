@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 extension StudioProvider {
 
-    func render(_ song: Song, revision: Revision?) async throws {
+    func render(_ song: Song, revision: Revision?, destination: ProjectDestination = .inherit) async throws {
         var codes: String?
         var score: String?
         if let revision, revision.kind == .cover {
@@ -70,7 +70,7 @@ extension StudioProvider {
                 }
             }
         }
-        try publish(result)
+        try publish(result, destination: destination)
         saved = true
     }
 

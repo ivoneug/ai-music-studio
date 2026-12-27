@@ -7,9 +7,6 @@ struct StudioView: View {
     // MARK: - Properties
     @ObservedObject var model: StudioViewModel
     let section: RootCoordinator.NavigationEvent
-    @State private var renaming: UUID?
-    @State private var editedTitle = String.empty
-    @FocusState private var titleFocus: UUID?
 
     // MARK: - Layout
     var body: some View {
@@ -22,14 +19,15 @@ struct StudioView: View {
                 case .home:
                     CreateView(model: model)
                         .id(model.draftID)
-                case .library:
-                    library(model.state.songs, empty: Localizations.Studio.empty)
-                case .favorites:
-                    library(model.state.songs.filter(\.favorite), empty: Localizations.Studio.emptyFavorites)
+                case .library, .favorites, .project:
+                    LibraryView(model: model, section: section)
                 case .settings:
                     settings
                 }
                 StudioFooter(model: model)
+            }
+            .sheet(item: $model.projectSheet) { form in
+                ProjectNameView(form: form, model: model)
             }
             .sheet(item: $model.copyOptions) { options in
                 CopySongView(options: options, model: model)
@@ -55,7 +53,18 @@ struct StudioView: View {
                     secondaryButton: .cancel(Text(Localizations.Studio.cancel))
                 )
             }
-            .navigationTitle(section.label)
+            .alert(Localizations.Projects.delete, isPresented: Binding(
+                get: { model.pendingProjectDeletion != nil },
+                set: { if $0 == false { model.pendingProjectDeletion = nil } }
+            ), presenting: model.pendingProjectDeletion) { project in
+                Button(Localizations.Projects.delete, role: .destructive) {
+                    model.changeProject(.delete(project.id))
+                }
+                Button(Localizations.Studio.cancel, role: .cancel) {}
+            } message: { project in
+                Text(Localizations.Projects.deleteNote(project.name))
+            }
+            .navigationTitle(navigationTitle)
             .toolbar {
                 if #available(macOS 26.0, *) {
                     ToolbarItem(placement: .automatic) {
@@ -69,6 +78,13 @@ struct StudioView: View {
                 }
             }
         }
+    }
+
+    private var navigationTitle: String {
+        if case .project(let id) = section, let project = model.state.catalog.project(id) {
+            return project.name
+        }
+        return section.label
     }
 
     private var modelLabel: some View {
@@ -92,9 +108,28 @@ struct StudioView: View {
 
     private var sidebar: some View {
         List(selection: Binding(get: { section }, set: model.open)) {
-            ForEach(RootCoordinator.NavigationEvent.allCases, id: \.self) { item in
+            ForEach([RootCoordinator.NavigationEvent.home, .library, .favorites, .settings], id: \.self) { item in
                 Label(item.label, systemImage: item.symbol)
                     .tag(item)
+            }
+            Section(Localizations.Projects.title) {
+                ForEach(model.state.catalog.projects) { project in
+                    Label(project.name, systemImage: "folder")
+                        .lineLimit(1)
+                        .badge(project.tracks.count)
+                        .tag(RootCoordinator.NavigationEvent.project(project.id))
+                        .contextMenu {
+                            ProjectMenu(project: project, model: model)
+                                .disabled(model.canOrganize == false)
+                        }
+                }
+                Button {
+                    model.newProject()
+                } label: {
+                    Label(Localizations.Projects.new, systemImage: "folder.badge.plus")
+                }
+                .buttonStyle(.plain)
+                .disabled(model.canOrganize == false)
             }
             if model.state.songs.isEmpty == false {
                 Section(Localizations.Studio.recent) {
@@ -144,189 +179,6 @@ struct StudioView: View {
         .formStyle(.grouped)
     }
 
-    private func revisionButtons(_ song: Song) -> some View {
-        HStack(spacing: Margin.x4) {
-            Button(Localizations.Cover.title) {
-                model.revision = Revision(source: song, kind: .cover)
-            }
-            .help(Localizations.Cover.hint)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Margin.x4) {
-                    engineActions(song)
-                }
-                Menu {
-                    engineActions(song)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .accessibilityLabel(Localizations.Cover.more)
-            }
-            .disabled(model.state.installed.contains(song.draft.engine) == false)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .disabled(model.state.busy)
-    }
-
-    @ViewBuilder
-    private func engineActions(_ song: Song) -> some View {
-        if song.draft.engine == .miniMax {
-            Button(Localizations.Edit.title) {
-                model.editSource = song
-            }
-        } else {
-            Button(Localizations.Studio.rerender) {
-                model.revision = Revision(source: song, kind: .rerender)
-            }
-            .help(Localizations.Studio.rerenderNote)
-        }
-        Button(song.draft.extendTitle) {
-            model.revision = Revision(source: song, kind: .extend)
-        }
-        .disabled(song.edit != nil || song.length >= Draft.durations.upperBound)
-        Button(Localizations.Studio.remaster) {
-            model.revision = Revision(source: song, kind: .remaster)
-        }
-        .disabled(song.draft.steps >= 60)
-    }
-
-    private func libraryTitle(_ song: Song) -> some View {
-        HStack(spacing: Margin.x3) {
-            if renaming == song.id {
-                TextField(Localizations.Studio.rename, text: $editedTitle)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($titleFocus, equals: song.id)
-                    .onAppear {
-                        titleFocus = song.id
-                    }
-                    .onSubmit {
-                        saveTitle(song)
-                    }
-                    .onExitCommand {
-                        renaming = nil
-                    }
-                Button {
-                    saveTitle(song)
-                } label: {
-                    Label(Localizations.Studio.saveTitle, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(Color.accentColor)
-                }
-                .help(Localizations.Studio.saveTitle)
-                .disabled(editedTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button {
-                    renaming = nil
-                } label: {
-                    Label(Localizations.Studio.cancel, systemImage: "xmark.circle")
-                }
-                .help(Localizations.Studio.cancel)
-            } else {
-                Text(song.title)
-                    .font(.headline)
-                    .onTapGesture(count: 2) {
-                        beginRename(song)
-                    }
-                Button {
-                    beginRename(song)
-                } label: {
-                    Label(Localizations.Studio.rename, systemImage: "pencil")
-                        .foregroundStyle(.secondary)
-                }
-                .help(Localizations.Studio.rename)
-                Text(song.date, style: .date)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .layoutPriority(-1)
-            }
-        }
-        .labelStyle(.iconOnly)
-    }
-
-    private func beginRename(_ song: Song) {
-        editedTitle = song.title
-        renaming = song.id
-    }
-
-    private func saveTitle(_ song: Song) {
-        if model.rename(song, to: editedTitle) {
-            renaming = nil
-        } else {
-            titleFocus = song.id
-        }
-    }
-
-    private func library(_ songs: [Song], empty: String) -> some View {
-        List(songs) { song in
-            HStack(spacing: Margin.x6) {
-                Button {
-                    model.play(song)
-                } label: {
-                    Image(systemName: model.state.current == song && model.state.playing ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.title)
-                }
-                .help(Localizations.Studio.play)
-                VStack(alignment: .leading) {
-                    libraryTitle(song)
-                    Text(song.draft.style).foregroundStyle(.secondary)
-                    HStack(spacing: Margin.x3) {
-                        Text(song.draft.engine.title)
-                        if song.draft.engine == .yue {
-                            Text(song.draft.mode.title)
-                        }
-                        if song.edit != nil {
-                            Text(Localizations.Edit.badge)
-                        } else if let operation = song.operation {
-                            Text(operation.title(for: song.draft))
-                        }
-                        Text(String(format: "%d:%02d", song.length / 60, song.length % 60))
-                        Text(song.draft.qualityTitle)
-                        Text(song.draft.seedLabel)
-                            .textSelection(.enabled)
-                            .help(song.draft.seedLabel)
-                    }
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                .frame(minWidth: Margin.x(80), alignment: .leading)
-                Spacer()
-                revisionButtons(song)
-                    .layoutPriority(1)
-                Button {
-                    model.favorite(song)
-                } label: {
-                    Image(systemName: song.favorite ? "heart.fill" : "heart")
-                }
-                .help(Localizations.Studio.like)
-                Button {
-                    model.beginCopy(song)
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                }
-                .disabled(model.state.busy)
-                .help(Localizations.Studio.reuse)
-                Button {
-                    model.export(song)
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .help(Localizations.Studio.export)
-                TrashSongButton(model: model, song: song)
-            }
-            .buttonStyle(.borderless)
-            .padding(.vertical, Margin.x4)
-        }
-        .onChange(of: section) { _, _ in
-            renaming = nil
-        }
-        .overlay {
-            if songs.isEmpty {
-                ContentUnavailableView(empty, systemImage: "music.note.list")
-            }
-        }
-    }
-
 }
 
 struct TrashSongButton: View {
@@ -349,6 +201,8 @@ private extension RootCoordinator.NavigationEvent {
 
     var label: String {
         switch self {
+        case .project:
+            return Localizations.Projects.title
         case .home:
             return Localizations.Studio.home
         case .library:
@@ -362,6 +216,8 @@ private extension RootCoordinator.NavigationEvent {
 
     var symbol: String {
         switch self {
+        case .project:
+            return "folder"
         case .home:
             return "house"
         case .library:

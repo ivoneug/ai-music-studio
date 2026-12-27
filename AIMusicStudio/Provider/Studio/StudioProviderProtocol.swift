@@ -9,6 +9,8 @@ enum StudioPreview: Equatable {
 }
 
 struct StudioState {
+    var catalog = ProjectCatalog()
+    var projectsReady = true
     var songs: [Song] = []
     var current: Song?
     var model = MusicModel.defaultModel
@@ -38,7 +40,8 @@ protocol StudioProviderProtocol: AnyObject {
     var state: StudioState { get }
     func activate()
     func select(_ model: MusicModel)
-    func generate(_ draft: Draft, preserving source: Song?, score: ScoreOptions)
+    func changeProject(_ change: ProjectChange) -> Bool
+    func generate(_ draft: Draft, copying source: Song?, score: ScoreOptions, destination: ProjectDestination)
     func revise(_ revision: Revision)
     func loadHistory(_ source: Song)
     func reinterpret(_ source: Song, edit: SectionEdit)

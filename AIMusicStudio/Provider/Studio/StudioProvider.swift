@@ -86,11 +86,12 @@ final class StudioProvider {
 
     // MARK: - Internal methods
     @MainActor
-    func publish(_ song: Song) throws {
+    func publish(_ song: Song, destination: ProjectDestination = .inherit) throws {
         try library.save(song)
         try player.load(song.audio)
         state.songs.insert(song, at: 0)
         state.current = song
+        assignPublished(song, destination: destination)
         refresh()
     }
 
@@ -153,10 +154,12 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     func activate() {
+        state.projectsReady = false
         state.transcriptionReady = models.transcriptionReady
         state.installed = Set(MusicModel.allCases.filter(models.ready))
         do {
             state.songs = try library.songs()
+            try loadProjects()
             if let song = state.songs.first {
                 try player.load(song.audio)
                 state.current = song
@@ -203,9 +206,17 @@ extension StudioProvider: StudioProviderProtocol {
         changes.send()
     }
 
-    func generate(_ draft: Draft, preserving source: Song? = nil, score: ScoreOptions = ScoreOptions()) {
+    func generate(
+        _ draft: Draft,
+        copying source: Song? = nil,
+        score: ScoreOptions = ScoreOptions(),
+        destination: ProjectDestination = .inherit
+    ) {
+        if score.preservation == .off {
+            submit(draft, revision: nil, parent: source?.id, destination: destination)
+            return
+        }
         guard let source else {
-            submit(draft, revision: nil)
             return
         }
         guard draft.engine == .yue, draft.mode == score.preservation.mode, score.valid(for: source), state.model == .yue,
@@ -214,7 +225,7 @@ extension StudioProvider: StudioProviderProtocol {
         }
         var revision = Revision(source: source, kind: .cover)
         revision.cover.score = score
-        submit(draft, revision: revision)
+        submit(draft, revision: revision, destination: destination)
     }
 
     func revise(_ revision: Revision) {
@@ -225,7 +236,7 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     @MainActor
-    private func submit(_ draft: Draft, revision: Revision?) {
+    private func submit(_ draft: Draft, revision: Revision?, parent: UUID? = nil, destination: ProjectDestination = .inherit) {
         guard draft.isValid, state.busy == false,
               revision?.kind == .cover || state.installed.contains(draft.engine),
               revision != nil || draft.engine == state.model else {
@@ -237,7 +248,7 @@ extension StudioProvider: StudioProviderProtocol {
             date: Date(),
             title: draft.displayTitle,
             draft: draft,
-            sourceID: revision?.source.id,
+            sourceID: revision?.source.id ?? parent,
             operation: revision?.kind
         )
         job = Task { @MainActor in
@@ -248,7 +259,7 @@ extension StudioProvider: StudioProviderProtocol {
                 return
             }
             do {
-                try await render(song, revision: revision)
+                try await render(song, revision: revision, destination: destination)
             } catch where Task.isCancelled {
                 return
             } catch {
@@ -282,6 +293,7 @@ extension StudioProvider: StudioProviderProtocol {
                 state.current = nil
             }
             state.failure = nil
+            forgetProjectMember(song)
             refresh()
         } catch {
             report(error)

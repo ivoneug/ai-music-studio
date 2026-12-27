@@ -73,4 +73,126 @@ final class ProjectTests: XCTestCase {
         XCTAssertTrue(reopened.project(second.id)?.tracks.isEmpty == true)
     }
 
+    @MainActor
+    func testSavedVersionAndReopenedLibrary() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let repository = LibraryRepository(catalogURL: file)
+        let provider = StudioProvider(process: ProcessService(), models: OfflineModels(), player: PlayerService(), library: repository)
+        let root = song()
+        var child = song(root)
+        child.operation = .cover
+        let tracks = [root, child]
+        defer {
+            try? FileManager.default.removeItem(at: file)
+            for track in tracks {
+                try? FileManager.default.removeItem(at: track.audio.deletingLastPathComponent())
+            }
+        }
+        let audio = wav(value: 2, seconds: 1)
+        for track in tracks {
+            try FileManager.default.createDirectory(at: track.audio.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try audio.write(to: track.audio)
+        }
+        let project = MusicProject(name: "Test")
+        XCTAssertTrue(provider.changeProject(.create(project)))
+        try provider.publish(root, destination: .project(project.id))
+        provider.start("Cover")
+        try provider.publish(child)
+        provider.finish()
+        let reopened = StudioProvider(process: ProcessService(), models: OfflineModels(), player: PlayerService(), library: repository)
+        reopened.activate()
+        let saved = try XCTUnwrap(reopened.state.catalog.project(project.id))
+        XCTAssertEqual(saved.tracks, [root.id, child.id])
+        XCTAssertEqual(saved.original, root.id)
+        XCTAssertEqual(try Data(contentsOf: root.audio), audio)
+        XCTAssertEqual(try Data(contentsOf: child.audio), audio)
+    }
+
+    @MainActor
+    func testPublicationAndParentDeletion() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let repository = LibraryRepository(catalogURL: folder.appending(path: "projects.json"), moveToTrash: { _ in })
+        let provider = StudioProvider(process: ProcessService(), models: OfflineModels(), player: PlayerService(), library: repository)
+        let root = song()
+        let child = song(root)
+        let independent = song(root)
+        provider.state.songs = [root, child, independent]
+        let project = MusicProject(name: "Versions", tracks: [root.id])
+        XCTAssertTrue(provider.changeProject(.create(project)))
+        provider.assignPublished(child, destination: .inherit)
+        provider.assignPublished(independent, destination: .unassigned)
+        XCTAssertNil(provider.state.catalog.containing(independent.id))
+        XCTAssertTrue(provider.changeProject(.master(project.id, child.id)))
+        provider.trash(root)
+        let saved = try XCTUnwrap(repository.loadCatalog().project(project.id))
+        XCTAssertNil(saved.original)
+        XCTAssertEqual(saved.tracks, [child.id])
+        XCTAssertEqual(saved.master, child.id)
+        XCTAssertTrue(provider.state.songs.contains(child))
+        XCTAssertTrue(provider.changeProject(.delete(project.id)))
+        XCTAssertTrue(provider.state.songs.contains(child))
+    }
+
+    @MainActor
+    func testCopyIntoNewProjectAndDeleteProject() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: file)
+        }
+        let provider = StudioProvider(
+            process: ProcessService(),
+            models: OfflineModels(),
+            player: PlayerService(),
+            library: LibraryRepository(catalogURL: file)
+        )
+        let navigation = CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>(nil)
+        let model = StudioViewModel(provider: provider, navigation: navigation)
+        let root = song()
+        provider.state.songs = [root]
+        let project = MusicProject(name: "Original", tracks: [root.id])
+        XCTAssertTrue(model.changeProject(.create(project)))
+        model.startVersion(try XCTUnwrap(model.state.catalog.project(project.id)))
+        var copy = try XCTUnwrap(model.copyOptions)
+        XCTAssertEqual(copy.source.id, root.id)
+        XCTAssertEqual(copy.destination, .inherit)
+        copy.creatingProject = true
+        copy.projectName = "Alternate"
+        model.applyCopy(copy)
+        let target = try XCTUnwrap(model.state.catalog.projects.last)
+        XCTAssertEqual(target.name, "Alternate")
+        XCTAssertEqual(model.destination, .project(target.id))
+        XCTAssertEqual(model.state.catalog.containing(root.id)?.id, project.id)
+        let version = song(root)
+        provider.state.songs.append(version)
+        provider.assignPublished(version, destination: model.destination)
+        XCTAssertEqual(provider.state.catalog.containing(version.id)?.id, target.id)
+        model.open(.project(target.id))
+        XCTAssertTrue(model.changeProject(.delete(target.id)))
+        XCTAssertEqual(navigation.value, .library)
+        XCTAssertEqual(model.destination, .unassigned)
+        XCTAssertEqual(model.state.songs.count, 2)
+    }
+
+    @MainActor
+    func testDamagedCatalogCannotBeOverwritten() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: file)
+        }
+        let data = Data("invalid".utf8)
+        try data.write(to: file)
+        let provider = StudioProvider(
+            process: ProcessService(),
+            models: OfflineModels(),
+            player: PlayerService(),
+            library: LibraryRepository(catalogURL: file)
+        )
+        XCTAssertThrowsError(try provider.loadProjects())
+        XCTAssertFalse(provider.changeProject(.create(MusicProject(name: "Test"))))
+        XCTAssertEqual(try Data(contentsOf: file), data)
+    }
+
 }

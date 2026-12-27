@@ -7,7 +7,8 @@ import Foundation
 final class RootCoordinator: ObservableObject {
 
     // MARK: - Nested types
-    enum NavigationEvent: String, CaseIterable {
+    enum NavigationEvent: Hashable {
+        case project(UUID)
         case home
         case library
         case favorites

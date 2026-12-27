@@ -53,6 +53,22 @@ struct CopySongView: View {
             if options.score.preservation != .off && options.engine != .yue {
                 Label(Localizations.Copy.switchEngine, systemImage: "cpu")
             }
+            if model.state.projectsReady {
+                HStack {
+                    if options.creatingProject {
+                        TextField(Localizations.Projects.name, text: $options.projectName)
+                            .textFieldStyle(.roundedBorder)
+                    } else {
+                        ProjectPicker(destination: $options.destination, catalog: model.state.catalog, source: options.source)
+                    }
+                    Button {
+                        options.creatingProject.toggle()
+                    } label: {
+                        Image(systemName: options.creatingProject ? "xmark.circle" : "folder.badge.plus")
+                    }
+                    .help(options.creatingProject ? Localizations.Studio.cancel : Localizations.Projects.new)
+                }
+            }
             HStack {
                 Spacer()
                 Button(Localizations.Studio.cancel) {
@@ -63,6 +79,7 @@ struct CopySongView: View {
                     model.applyCopy(options)
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(options.creatingProject && options.projectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .disabled(importing || model.state.busy || options.score.valid(for: options.source) == false)
             }
         }

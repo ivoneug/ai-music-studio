@@ -12,6 +12,9 @@ final class StudioViewModel: ObservableObject {
     @Published private(set) var peaks: [CGFloat] = []
     @Published private var storedDraft = Draft()
     @Published private(set) var seed = SeedSelection()
+    @Published var projectSheet: ProjectSheet?
+    @Published var pendingProjectDeletion: MusicProject?
+    @Published private(set) var destination = ProjectDestination.unassigned
     @Published var copyOptions: CopyOptions?
     @Published private(set) var draftID = UUID()
     @Published var pendingDeletion: Song?
@@ -21,8 +24,8 @@ final class StudioViewModel: ObservableObject {
     @Published private(set) var score = ScoreOptions()
     @Published var revision: Revision?
     private var analysis: Task<[CGFloat], Error>?
-    private let provider: StudioProviderProtocol
-    private let navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>
+    let provider: StudioProviderProtocol
+    let navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>
     private var cancellables = Set<AnyCancellable>()
 
     // MARK: - Computed properties
@@ -62,12 +65,24 @@ final class StudioViewModel: ObservableObject {
         navigation.send(section)
     }
 
+    func syncProjects() {
+        state = provider.state
+    }
+
+    func chooseDestination(_ value: ProjectDestination) {
+        guard canOrganize else {
+            return
+        }
+        destination = value
+    }
+
     func newSong() {
         guard provider.state.busy == false else {
             return
         }
         copyOptions = nil
         copiedSong = nil
+        destination = .unassigned
         score = ScoreOptions()
         seed = SeedSelection()
         draft = Draft()
@@ -75,29 +90,17 @@ final class StudioViewModel: ObservableObject {
         open(.home)
     }
 
-    func beginCopy(_ song: Song) {
-        guard provider.state.busy == false else {
-            return
-        }
-        copyOptions = CopyOptions(source: song, editing: false, instrumental: song.draft.instrumental, engine: song.draft.engine)
-    }
-
-    func editCopy() {
-        guard let copiedSong, provider.state.busy == false else {
-            return
-        }
-        copyOptions = CopyOptions(
-            source: copiedSong,
-            editing: true,
-            instrumental: draft.instrumental,
-            engine: draft.engine,
-            score: score
-        )
-    }
-
     func applyCopy(_ options: CopyOptions) {
         guard provider.state.busy == false, copyOptions?.id == options.id, options.score.valid(for: options.source) else {
             return
+        }
+        var target = options.destination
+        if options.creatingProject {
+            let project = MusicProject(name: options.projectName)
+            guard changeProject(.create(project)) else {
+                return
+            }
+            target = .project(project.id)
         }
         copyOptions = nil
         if options.editing == false {
@@ -106,6 +109,7 @@ final class StudioViewModel: ObservableObject {
         if options.score.preservation != .off {
             select(.yue)
         }
+        chooseDestination(target)
         score = options.score.preservation == .off ? ScoreOptions() : options.score
     }
 
@@ -115,6 +119,7 @@ final class StudioViewModel: ObservableObject {
         }
         score = ScoreOptions()
         copiedSong = song
+        destination = .inherit
         draft = song.draft
         draft.acousticSeed = nil
         var restored = SeedSelection()
@@ -159,12 +164,10 @@ final class StudioViewModel: ObservableObject {
         }
         draft.seed = value
         var request = draft
-        if let mode = preservation.mode, request.engine == .yue, let copiedSong {
+        if let mode = preservation.mode, request.engine == .yue, copiedSong != nil {
             request.mode = mode
-            provider.generate(request, preserving: copiedSong, score: score)
-        } else {
-            provider.generate(request, preserving: nil, score: ScoreOptions())
         }
+        provider.generate(request, copying: copiedSong, score: score, destination: destination)
     }
 
     func enterSeed(_ value: String) {
@@ -297,6 +300,9 @@ final class StudioViewModel: ObservableObject {
         provider.trash(song)
         if copiedSong?.id == song.id, provider.state.songs.contains(where: { $0.id == song.id }) == false {
             copiedSong = nil
+            if destination == .inherit {
+                destination = .unassigned
+            }
             score = ScoreOptions()
         }
     }

@@ -61,11 +61,21 @@ struct CreateView: View {
                 sourceSummary(source)
                     .disabled(model.state.busy)
             }
-            TextField(Localizations.Studio.title, text: $model.draft.title)
-                .font(.title2.weight(.semibold))
-                .textFieldStyle(.plain)
-                .focused($focusedField, equals: .title)
-                .disabled(model.state.busy)
+            HStack {
+                TextField(Localizations.Studio.title, text: $model.draft.title)
+                    .font(.title2.weight(.semibold))
+                    .textFieldStyle(.plain)
+                    .focused($focusedField, equals: .title)
+                if model.state.catalog.projects.isEmpty == false {
+                    ProjectPicker(
+                        destination: Binding(get: { model.destination }, set: model.chooseDestination),
+                        catalog: model.state.catalog,
+                        source: model.copiedSong
+                    )
+                    .frame(maxWidth: Margin.x(128))
+                }
+            }
+            .disabled(model.state.busy)
             VStack(alignment: .leading, spacing: Margin.x4) {
                 Text(Localizations.Studio.style).font(.headline)
                 editor($model.draft.style, field: .style, placeholder: Localizations.Studio.example, height: 96)

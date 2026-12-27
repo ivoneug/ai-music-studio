@@ -1,0 +1,64 @@
+// Copyright (c) 2026 Evgeniy Ivon. All rights reserved.
+
+import Foundation
+
+@MainActor
+extension StudioProvider {
+
+    func loadProjects() throws {
+        state.projectsReady = false
+        var catalog = try library.loadCatalog()
+        catalog.reconcile(state.songs)
+        state.catalog = catalog
+        state.projectsReady = true
+    }
+
+    func changeProject(_ change: ProjectChange) -> Bool {
+        guard state.busy == false, state.projectsReady else {
+            return false
+        }
+        return saveProjectChange(change)
+    }
+
+    func assignPublished(_ song: Song, destination: ProjectDestination) {
+        let target: UUID?
+        switch destination {
+        case .unassigned:
+            return
+        case .project(let id):
+            target = id
+        case .inherit:
+            target = song.sourceID.flatMap { state.catalog.containing($0)?.id }
+        }
+        if let target {
+            _ = saveProjectChange(.move([song.id], target))
+        }
+    }
+
+    func forgetProjectMember(_ song: Song) {
+        guard state.catalog.containing(song.id) != nil else {
+            return
+        }
+        if saveProjectChange(.move([song.id], nil)) == false {
+            state.catalog.reconcile(state.songs)
+        }
+    }
+
+    private func saveProjectChange(_ change: ProjectChange) -> Bool {
+        guard state.projectsReady else {
+            return false
+        }
+        do {
+            var next = state.catalog
+            try next.apply(change, songs: state.songs)
+            try library.saveCatalog(next)
+            state.catalog = next
+            changes.send()
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+}
