@@ -46,6 +46,19 @@ struct StudioFooter: View {
         }
         if let song = model.state.current {
             Divider()
+            if let pair = model.state.comparison {
+                HStack(spacing: Margin.x5) {
+                    versionButton("A", id: pair.first)
+                    versionButton("B", id: pair.second)
+                    Button(action: model.endComparison) {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(Localizations.Library.end)
+                }
+                .padding(.horizontal, Margin.x8)
+                .padding(.top, Margin.x6)
+            }
             HStack(spacing: Margin.x6) {
                 Button {
                     model.play(song)
@@ -73,6 +86,31 @@ struct StudioFooter: View {
             .onReceive(model.playbackPosition) { value in
                 position = value
             }
+        }
+    }
+
+    @ViewBuilder
+    private func versionButton(_ label: String, id: UUID) -> some View {
+        if let version = model.state.songs.first(where: { $0.id == id }) {
+            let active = model.state.current?.id == id
+            Button {
+                model.listen(id)
+            } label: {
+                HStack {
+                    Text(label).bold()
+                    Text(version.title).lineLimit(1)
+                    Spacer()
+                    Text(version.draft.qualityTitle).font(.caption)
+                    Image(systemName: active ? "speaker.wave.2.fill" : "speaker")
+                }
+                .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                .padding(.horizontal, Margin.x4)
+                .padding(.vertical, Margin.x3)
+                .background(Color.accentColor.opacity(active ? 0.13 : 0), in: RoundedRectangle(cornerRadius: Margin.x4))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(version.title + " · " + version.draft.seedLabel)
         }
     }
 

@@ -92,6 +92,7 @@ final class StudioProvider {
         try player.load(song.audio)
         state.songs.insert(song, at: 0)
         state.current = song
+        state.comparison = nil
         assignPublished(song, destination: destination)
         refresh()
     }
@@ -168,6 +169,7 @@ extension StudioProvider: StudioProviderProtocol {
             if let song = state.songs.first {
                 try player.load(song.audio)
                 state.current = song
+                state.comparison = nil
             }
         } catch {
             report(error)
@@ -293,6 +295,10 @@ extension StudioProvider: StudioProviderProtocol {
         do {
             try library.trash(state.songs[index])
             state.songs.remove(at: index)
+            if state.comparison?.contains(song.id) == true {
+                player.endComparison()
+                state.comparison = nil
+            }
             if state.current?.id == song.id {
                 player.unload()
                 state.current = nil
@@ -322,7 +328,7 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     @MainActor
-    private func updateSong(_ song: Song, change: (inout Song) -> Void) -> Song? {
+    func updateSong(_ song: Song, change: (inout Song) -> Void) -> Song? {
         guard let index = state.songs.firstIndex(where: { $0.id == song.id }) else {
             return nil
         }
@@ -339,19 +345,6 @@ extension StudioProvider: StudioProviderProtocol {
         } catch {
             report(error)
             return nil
-        }
-    }
-
-    func play(_ song: Song) {
-        do {
-            if state.current?.id != song.id {
-                try player.load(song.audio)
-                state.current = song
-            }
-            player.toggle()
-            refresh()
-        } catch {
-            report(error)
         }
     }
 

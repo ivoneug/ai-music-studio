@@ -9,7 +9,8 @@ extension LibraryView {
             if selecting {
                 Text(Localizations.Projects.selected(selected.count)).monospacedDigit()
                 Button(Localizations.Projects.selectAll) {
-                    selected = project?.tracks ?? Set(rows.map(\.id))
+                    let visible = Set(rows.map(\.id))
+                    selected = query.active ? visible : project?.tracks ?? visible
                 }
                 Spacer()
                 ProjectMoveMenu(model: model, ids: selected, done: endSelection)
@@ -45,7 +46,7 @@ extension LibraryView {
                         }
                         .disabled(model.canOrganize == false)
                     }
-                } else if section == .library {
+                } else if section == .library, query.active == false {
                     let groups = VersionTree.suggestions(model.state.songs, catalog: model.state.catalog)
                     if groups.isEmpty == false {
                         Menu {
@@ -129,6 +130,9 @@ extension LibraryView {
 
     @ViewBuilder
     func trackMenu(_ song: Song) -> some View {
+        Button(Localizations.Library.note) {
+            noteSong = song
+        }
         if let owner = model.state.catalog.containing(song.id) {
             Button(owner.original == song.id ? Localizations.Projects.clearOriginal : Localizations.Projects.setOriginal) {
                 model.changeProject(.original(owner.id, owner.original == song.id ? nil : song.id))

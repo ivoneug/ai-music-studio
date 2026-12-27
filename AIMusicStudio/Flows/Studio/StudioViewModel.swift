@@ -341,14 +341,14 @@ final class StudioViewModel: ObservableObject {
     }
 
     // MARK: - Private methods
-    private func analyze(_ url: URL?) {
+    private func analyze(_ url: URL?, duration: TimeInterval?) {
         analysis?.cancel()
         peaks = []
         guard let url else {
             return
         }
         let task = Task.detached(priority: .utility) {
-            try WaveformParser.peaks(url: url)
+            try WaveformParser.peaks(url: url, duration: duration)
         }
         analysis = task
         Task { [weak self] in
@@ -360,10 +360,12 @@ final class StudioViewModel: ObservableObject {
 
     private func bindPublishers() {
         $state
-            .map { $0.current?.audio }
-            .removeDuplicates()
-            .sink { [weak self] url in
-                self?.analyze(url)
+            .map { state -> (URL?, TimeInterval?) in
+                (state.current?.audio, state.comparison == nil ? nil : state.duration)
+            }
+            .removeDuplicates(by: ==)
+            .sink { [weak self] value in
+                self?.analyze(value.0, duration: value.1)
             }
             .store(in: &cancellables)
         provider.publisher

@@ -11,6 +11,26 @@ struct ProjectSheet: Identifiable {
 
 extension StudioViewModel {
 
+    func saveNote(_ text: String, for song: Song) -> Bool {
+        provider.saveNote(text, for: song)
+    }
+
+    func compare(_ ids: Set<UUID>) -> Bool {
+        let ordered = state.songs.filter { ids.contains($0.id) }
+        guard ordered.count == 2 else {
+            return false
+        }
+        return provider.compare(ordered[0].id, ordered[1].id)
+    }
+
+    func listen(_ id: UUID) {
+        provider.listen(id)
+    }
+
+    func endComparison() {
+        provider.endComparison()
+    }
+
     var canOrganize: Bool {
         state.projectsReady && state.busy == false
     }

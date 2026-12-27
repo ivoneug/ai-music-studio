@@ -9,6 +9,8 @@ struct LibraryView: View {
     let section: RootCoordinator.NavigationEvent
     @State var selected = Set<UUID>()
     @State var collapsed = Set<UUID>()
+    @State var query = LibraryQuery()
+    @State var noteSong: Song?
     @State var selecting = false
     @State private var renaming: UUID?
     @State private var editedTitle = String.empty
@@ -23,17 +25,24 @@ struct LibraryView: View {
     }
 
     private var rows: [VersionRow] {
-        if let project {
+        if let project, query.active == false {
             return model.projectRows(project, collapsed: collapsed)
         }
-        let songs = model.state.songs.filter { section != .favorites || $0.favorite }
-        return songs.map { VersionRow(song: $0, depth: 0, hasChildren: false) }
+        let owner = project
+        let songs = model.state.songs.filter { song in
+            if case .project = section {
+                return owner?.tracks.contains(song.id) == true
+            }
+            return section != .favorites || song.favorite
+        }
+        return query.results(in: songs).map { VersionRow(song: $0, depth: 0, hasChildren: false) }
     }
 
     // MARK: - Layout
     var body: some View {
         let visible = rows
         VStack(spacing: .zero) {
+            searchBar
             projectToolbar(visible)
             Divider()
             List(visible) { row in
@@ -48,8 +57,12 @@ struct LibraryView: View {
                 }
             }
         }
+        .sheet(item: $noteSong) { song in
+            VersionNoteView(model: model, song: song)
+        }
         .onChange(of: section) { _, _ in
             renaming = nil
+            query = LibraryQuery()
             collapsed.removeAll()
             endSelection()
         }
@@ -58,14 +71,22 @@ struct LibraryView: View {
                 endSelection()
             }
         }
-        .onChange(of: model.state.songs.map(\.id)) { _, ids in
-            selected.formIntersection(ids)
+        .onChange(of: visible.map(\.id)) { _, ids in
+            selected.formIntersection(query.active ? Set(ids) : project?.tracks ?? Set(ids))
         }
     }
 
     private var emptyState: some View {
         Group {
-            if let project {
+            if query.active {
+                ContentUnavailableView {
+                    Label(Localizations.Library.nothing, systemImage: "magnifyingglass")
+                } actions: {
+                    Button(Localizations.Library.clear) {
+                        query = LibraryQuery()
+                    }
+                }
+            } else if let project {
                 ContentUnavailableView {
                     Label(Localizations.Projects.empty, systemImage: "folder")
                 } description: {
@@ -164,6 +185,11 @@ struct LibraryView: View {
                 }
                 .help(Localizations.Studio.cancel)
             } else {
+                if let pair = model.state.comparison, pair.contains(song.id) {
+                    Text(pair.first == song.id ? "A" : "B")
+                        .foregroundStyle(Color.accentColor)
+                        .font(.caption.bold())
+                }
                 Text(song.title)
                     .font(.headline)
                     .onTapGesture(count: 2) {
@@ -176,6 +202,13 @@ struct LibraryView: View {
                         .foregroundStyle(.secondary)
                 }
                 .help(Localizations.Studio.rename)
+                Button {
+                    noteSong = song
+                } label: {
+                    Label(Localizations.Library.note, systemImage: song.note == nil ? "note.text.badge.plus" : "note.text")
+                        .foregroundStyle(song.note == nil ? Color.secondary : Color.accentColor)
+                }
+                .help(song.note ?? Localizations.Library.note)
                 Text(song.date, style: .date)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -214,7 +247,7 @@ struct LibraryView: View {
                 .toggleStyle(.checkbox)
                 .labelsHidden()
             }
-            if project != nil {
+            if project != nil, query.active == false {
                 disclosure(row)
             }
             Button {

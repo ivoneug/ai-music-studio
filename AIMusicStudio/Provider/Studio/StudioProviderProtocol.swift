@@ -13,6 +13,7 @@ struct StudioState {
     var projectsReady = true
     var songs: [Song] = []
     var current: Song?
+    var comparison: TrackComparison?
     var model = MusicModel.defaultModel
     var transcriptionReady = false
     var installed = Set<MusicModel>()
@@ -53,6 +54,10 @@ protocol StudioProviderProtocol: AnyObject {
     func trash(_ song: Song)
     func rename(_ song: Song, to title: String) -> Song?
     func favorite(_ song: Song)
+    func saveNote(_ text: String, for song: Song) -> Bool
+    func compare(_ first: UUID, _ second: UUID) -> Bool
+    func listen(_ id: UUID)
+    func endComparison()
     func play(_ song: Song)
     func seek(_ seconds: TimeInterval)
     func updatePlayback()
