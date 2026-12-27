@@ -113,6 +113,23 @@ Click **Export WAV files** and choose a parent folder.
 The app creates a folder named after the album and copies the original WAV files
 in track order, starting with `01 - Title.wav`. Repeated exports get a new folder.
 
+## Reference Audio
+
+In **Home**, select YuE2 and click **Reference Audio**. Choose a mono or stereo WAV,
+MP3, M4A or AIFF recording up to five minutes long. Drag the waveform handles to
+select a passage, or drag inside the selection to move it. Preview it before applying.
+
+- **Melody** extracts the lead line for a new arrangement.
+- **Melody & Chords** also supplies the estimated harmony.
+- **Continue** starts with a new rendering of the selected passage and writes the rest.
+  The song duration includes this opening. Set it longer than the selection.
+
+Enter your own style and lyrics. YuE2 uses the reference mode in place of the usual
+composition picker. For copied drafts, turn off **Preserve composition** first.
+Click the filename to adjust the selection or **×** to detach it. The original file
+stays untouched. Analysis runs locally. The first use may download MERT, SheetSage2
+or the audio tokenizer (47 MB). A reference does not guarantee voice or tone matching.
+
 ## Cover with melody and chords
 
 Choose **Cover** on a YuE2 or MiniMax track in **Library** or **Favorites**.
@@ -208,7 +225,7 @@ open AIMusicStudio.xcodeproj
 
 On the first run, `engine.sh` fetches pinned versions of both engines and GGML, applies
 the [progress](Scripts/progress.patch) and [Reinterpret](Scripts/reinterpret.patch) patches and builds the tools.
-Rerun it when updating an existing checkout to build all four helpers, including `yue-transcribe`.
+Rerun it when updating an existing checkout to build all five helpers, including `yue-tokenize`.
 Run the **AIMusicStudio** scheme with ⌘R. Repeat the project generation step after adding
 or removing files or editing localizations.
 
@@ -225,6 +242,7 @@ To include the end-to-end tests, install the model and prefix the `xcodebuild` c
 `TEST_RUNNER_STUDIO_RENDER=1`. The tests run in a temporary directory and cover
 extension, remastering, section generation, preview and preservation of the untouched WAV samples.
 For YuE2 generation, re-rendering, continuation and remaster tests, use `TEST_RUNNER_STUDIO_YUE=1`.
+For all three reference modes, set `TEST_RUNNER_STUDIO_REFERENCE` to an absolute path to a local music file at least eight seconds long.
 For Cover tests, install the transcription weights and set `TEST_RUNNER_STUDIO_COVER=1`.
 Combine it with `TEST_RUNNER_STUDIO_RENDER=1` to test an ABC cover of a MiniMax track.
 Live tests are skipped by default.
