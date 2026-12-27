@@ -29,6 +29,10 @@ final class StudioViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     // MARK: - Computed properties
+    var playbackPosition: AnyPublisher<TimeInterval, Never> {
+        provider.playbackPosition
+    }
+
     var preservation: Preservation { score.preservation }
     var shift: Transposition { score.shift }
 
@@ -375,7 +379,7 @@ final class StudioViewModel: ObservableObject {
             .autoconnect()
             .sink { [weak self] _ in
                 if self?.state.playing == true || self?.state.previewing != nil {
-                    self?.provider.refresh()
+                    self?.provider.updatePlayback()
                 }
             }
             .store(in: &cancellables)

@@ -11,6 +11,7 @@ final class StudioProvider {
     let player: PlayerServiceProtocol
     let library: LibraryRepositoryProtocol
     let changes = PassthroughSubject<Void, Never>()
+    private let position = CurrentValueSubject<TimeInterval, Never>(.zero)
     private var handle: ProcessHandle?
     private var job: Task<Void, Never>?
     private var sample: (RenderProgress, Date)?
@@ -151,6 +152,10 @@ extension StudioProvider: StudioProviderProtocol {
 
     var publisher: AnyPublisher<Void, Never> {
         changes.eraseToAnyPublisher()
+    }
+
+    var playbackPosition: AnyPublisher<TimeInterval, Never> {
+        position.removeDuplicates().eraseToAnyPublisher()
     }
 
     func activate() {
@@ -352,15 +357,25 @@ extension StudioProvider: StudioProviderProtocol {
 
     func seek(_ seconds: TimeInterval) {
         player.seek(seconds)
-        refresh()
+        updatePlayback()
     }
 
+    func updatePlayback() {
+        // Keep position ticks out of the library while a native menu is tracking.
+        if player.playing != state.playing || state.previewing != nil {
+            refresh()
+        } else {
+            position.send(player.position)
+        }
+    }
+
+    @MainActor
     func refresh() {
         state.previewTime = previewPlayer.position
         if previewTask == nil, previewPlayer.playing == false {
             state.previewing = nil
         }
-        state.position = player.position
+        position.send(player.position)
         state.duration = player.duration
         state.playing = player.playing
         changes.send()

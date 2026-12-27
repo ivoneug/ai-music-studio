@@ -6,6 +6,7 @@ struct StudioFooter: View {
 
     // MARK: - Properties
     @ObservedObject var model: StudioViewModel
+    @State private var position: TimeInterval = .zero
 
     // MARK: - Layout
     var body: some View {
@@ -53,10 +54,10 @@ struct StudioFooter: View {
                 }
                 .help(Localizations.Studio.play)
                 Text(song.title).lineLimit(1).frame(maxWidth: 160, alignment: .leading)
-                WaveformView(peaks: model.peaks, fraction: model.state.position / max(1, model.state.duration)) { fraction in
+                WaveformView(peaks: model.peaks, fraction: position / max(1, model.state.duration)) { fraction in
                     model.seek(fraction * model.state.duration)
                 }
-                Text("\(time(model.state.position)) / \(time(model.state.duration))")
+                Text("\(time(position)) / \(time(model.state.duration))")
                     .monospacedDigit()
                 Button {
                     model.export(song)
@@ -69,6 +70,9 @@ struct StudioFooter: View {
             .buttonStyle(.borderless)
             .padding(Margin.x8)
             .background(.bar)
+            .onReceive(model.playbackPosition) { value in
+                position = value
+            }
         }
     }
 

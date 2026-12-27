@@ -78,7 +78,7 @@ final class DeletionTests: XCTestCase {
 
 }
 
-private final class TestPlayer: PlayerServiceProtocol {
+final class TestPlayer: PlayerServiceProtocol {
     var position: TimeInterval = 0
     var duration: TimeInterval = 0
     var playing = false

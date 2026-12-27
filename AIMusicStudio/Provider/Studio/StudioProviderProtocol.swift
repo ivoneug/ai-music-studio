@@ -25,7 +25,6 @@ struct StudioState {
     var progress: RenderProgress?
     var remaining: Int?
     var failure: String?
-    var position: TimeInterval = .zero
     var duration: TimeInterval = .zero
     var playing = false
     var takes: [SectionTake] = []
@@ -37,6 +36,7 @@ struct StudioState {
 @MainActor
 protocol StudioProviderProtocol: AnyObject {
     var publisher: AnyPublisher<Void, Never> { get }
+    var playbackPosition: AnyPublisher<TimeInterval, Never> { get }
     var state: StudioState { get }
     func activate()
     func select(_ model: MusicModel)
@@ -55,6 +55,6 @@ protocol StudioProviderProtocol: AnyObject {
     func favorite(_ song: Song)
     func play(_ song: Song)
     func seek(_ seconds: TimeInterval)
-    func refresh()
+    func updatePlayback()
     func report(_ error: Error)
 }

@@ -177,6 +177,56 @@ final class ProjectTests: XCTestCase {
     }
 
     @MainActor
+    func testPlaybackTicksDoNotRefreshProjectMenus() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: file)
+        }
+        let player = TestPlayer()
+        let provider = StudioProvider(
+            process: ProcessService(),
+            models: OfflineModels(),
+            player: player,
+            library: LibraryRepository(catalogURL: file)
+        )
+        let root = song()
+        let child = song(root)
+        provider.state.songs = [root, child]
+        let project = MusicProject(name: "Versions", tracks: [root.id, child.id])
+        XCTAssertTrue(provider.changeProject(.create(project)))
+        provider.play(root)
+        var updates = 0
+        var positions: [TimeInterval] = []
+        let stateSubscription = provider.publisher.sink { updates += 1 }
+        let timeSubscription = provider.playbackPosition.sink { positions.append($0) }
+        defer {
+            stateSubscription.cancel()
+            timeSubscription.cancel()
+        }
+        for tick in 1...8 {
+            player.position = Double(tick) / 4
+            provider.updatePlayback()
+        }
+        XCTAssertEqual(positions.count, 9)
+        XCTAssertEqual(positions.last, 2)
+        XCTAssertEqual(updates, 0)
+        XCTAssertTrue(provider.changeProject(.master(project.id, child.id)))
+        XCTAssertTrue(provider.changeProject(.original(project.id, child.id)))
+        XCTAssertEqual(updates, 2)
+        XCTAssertEqual(provider.state.catalog.project(project.id)?.master, child.id)
+        XCTAssertEqual(provider.state.catalog.project(project.id)?.original, child.id)
+        XCTAssertEqual(provider.state.current, root)
+        XCTAssertTrue(player.playing)
+        provider.seek(7)
+        XCTAssertEqual(positions.last, 7)
+        XCTAssertEqual(updates, 2)
+        player.playing = false
+        provider.updatePlayback()
+        XCTAssertFalse(provider.state.playing)
+        XCTAssertEqual(updates, 3)
+    }
+
+    @MainActor
     func testDamagedCatalogCannotBeOverwritten() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer {
