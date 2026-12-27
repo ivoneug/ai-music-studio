@@ -96,6 +96,10 @@ final class TestPlayer: PlayerServiceProtocol {
         playing = false
     }
 
+    func compare(_ first: URL, _ second: URL, from offset: TimeInterval) throws {}
+    func swapTracks() {}
+    func endComparison() {}
+
     func toggle() {
         playing.toggle()
     }

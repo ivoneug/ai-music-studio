@@ -15,22 +15,24 @@ enum WaveformParser {
         return Int(seconds.rounded())
     }
 
-    static func peaks(url: URL) throws -> [CGFloat] {
+    static func peaks(url: URL, duration: TimeInterval? = nil) throws -> [CGFloat] {
         let file = try AVAudioFile(forReading: url)
-        guard file.length > 0,
+        let limit = duration.map { AVAudioFramePosition($0 * file.processingFormat.sampleRate) } ?? file.length
+        let length = min(file.length, limit)
+        guard length > 0,
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: Constants.chunk) else {
             return []
         }
         var values = [CGFloat](repeating: .zero, count: Constants.count)
-        while file.framePosition < file.length {
+        while file.framePosition < length {
             try Task.checkCancellation()
             let offset = Int(file.framePosition)
-            try file.read(into: buffer, frameCount: Constants.chunk)
+            try file.read(into: buffer, frameCount: min(Constants.chunk, AVAudioFrameCount(clamping: length - file.framePosition)))
             guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else {
                 break
             }
             for frame in stride(from: 0, to: Int(buffer.frameLength), by: 8) {
-                let index = min(Constants.count - 1, (offset + frame) * Constants.count / Int(file.length))
+                let index = min(Constants.count - 1, (offset + frame) * Constants.count / Int(length))
                 for channel in 0..<Int(buffer.format.channelCount) {
                     values[index] = max(values[index], CGFloat(abs(channels[channel][frame])))
                 }
