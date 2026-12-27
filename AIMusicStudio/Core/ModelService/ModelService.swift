@@ -6,6 +6,7 @@ import Foundation
 protocol ModelServiceProtocol {
     func ready(_ model: MusicModel) -> Bool
     var transcriptionReady: Bool { get }
+    func installTokenizer(update: @escaping @Sendable (Int, Int) async -> Void) async throws
     func installTranscriber(update: @escaping @Sendable (Int, Int) async -> Void) async throws
     func install(_ model: MusicModel, update: @escaping @Sendable (Int, Int) async -> Void) async throws
 }
@@ -84,6 +85,10 @@ extension ModelService: ModelServiceProtocol {
 
     func installTranscriber(update: @escaping @Sendable (Int, Int) async -> Void) async throws {
         try await download(YueWeights.transcription, base: YueWeights.base, update: update)
+    }
+
+    func installTokenizer(update: @escaping @Sendable (Int, Int) async -> Void) async throws {
+        try await download([YueWeights.encoder, YueWeights.tokenizer], base: YueWeights.base, update: update)
     }
 
     private func download(_ files: [ModelFile], base: String, update: @escaping @Sendable (Int, Int) async -> Void) async throws {

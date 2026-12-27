@@ -29,7 +29,7 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -eu
-          for name in mm-synth mm-lm yue-synth yue-transcribe; do
+          for name in mm-synth mm-lm yue-synth yue-transcribe yue-tokenize; do
               dir=native
               case "$name" in yue-*) dir=yue-native ;; esac
               helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/$name"
