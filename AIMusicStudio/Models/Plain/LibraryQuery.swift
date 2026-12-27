@@ -5,6 +5,7 @@ import Foundation
 struct LibraryQuery: Equatable {
 
     enum Kind: CaseIterable {
+        case reference
         case generation
         case copy
         case cover
@@ -15,6 +16,8 @@ struct LibraryQuery: Equatable {
 
         var title: String {
             switch self {
+            case .reference:
+                return Localizations.Reference.title
             case .generation:
                 return Localizations.Library.generation
             case .copy:
@@ -33,6 +36,10 @@ struct LibraryQuery: Equatable {
         }
 
         init(_ song: Song) {
+            if song.reference != nil {
+                self = .reference
+                return
+            }
             if song.edit != nil {
                 self = .reinterpret
                 return

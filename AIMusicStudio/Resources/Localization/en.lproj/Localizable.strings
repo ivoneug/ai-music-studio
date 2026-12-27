@@ -213,3 +213,19 @@
 "albums.addVersion" = "Add version";
 "albums.fixed" = "Pinned version";
 "albums.duplicate" = "The same recording appears twice. Remove one entry or choose another master.";
+
+"reference.title" = "Reference Audio";
+"reference.hint" = "Use a recording as a score or intro.";
+"reference.edit" = "Edit reference and selection";
+"reference.remove" = "Remove reference";
+"reference.continuation" = "Continue";
+"reference.melody" = "Extract the selected melody and create a new arrangement from your prompt.";
+"reference.full" = "Extract melody and chords from the selection. Your prompt guides the arrangement.";
+"reference.prefix" = "YuE2 recreates the selection at the start and continues it. Sound and voice may change. The first run may download MERT and the audio tokenizer.";
+"reference.preview" = "Play selection";
+"reference.all" = "Select all";
+"reference.longer" = "Set a song duration longer than the selection or shorten the selection.";
+"reference.limit" = "Choose a recording up to 5 minutes long.";
+"reference.invalid" = "Could not extract audio tokens. Try a different selection.";
+"reference.tokenizing" = "Encoding reference audio…";
+"reference.unsupported" = "Choose a readable mono or stereo WAV, MP3, M4A or AIFF file between 1.08 seconds and 5 minutes long.";

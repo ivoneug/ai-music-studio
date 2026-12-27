@@ -15,6 +15,7 @@ struct Song: Codable, Identifiable, Equatable {
     var edit: SectionEdit?
     var semanticFrames: Int?
     var note: String?
+    var reference: ReferenceInfo?
 
     mutating func rename(to name: String) {
         title = name
