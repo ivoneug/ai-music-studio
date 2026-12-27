@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Evgeniy Ivon. All rights reserved.
 
 import AppKit
+import UniformTypeIdentifiers
 
 struct ProjectSheet: Identifiable {
     let id = UUID()
@@ -12,6 +13,20 @@ struct ProjectSheet: Identifiable {
 }
 
 extension StudioViewModel {
+
+    func export(_ song: Song) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.wav]
+        panel.nameFieldStringValue = song.title.replacingOccurrences(of: "/", with: "-") + ".wav"
+        guard panel.runModal() == .OK, let url = panel.url, url.standardizedFileURL != song.audio.standardizedFileURL else {
+            return
+        }
+        do {
+            try Data(contentsOf: song.audio, options: .mappedIfSafe).write(to: url, options: .atomic)
+        } catch {
+            provider.report(error)
+        }
+    }
 
     func saveNote(_ text: String, for song: Song) -> Bool {
         provider.saveNote(text, for: song)

@@ -18,6 +18,8 @@ final class StudioViewModel: ObservableObject {
     @Published var pendingProjectDeletion: MusicProject?
     @Published private(set) var destination = ProjectDestination.unassigned
     @Published var copyOptions: CopyOptions?
+    @Published var referenceSheet: ReferenceSheet?
+    @Published var reference: AudioReference?
     @Published private(set) var draftID = UUID()
     @Published var pendingDeletion: Song?
     @Published var editSource: Song?
@@ -87,6 +89,7 @@ final class StudioViewModel: ObservableObject {
             return
         }
         copyOptions = nil
+        reference = nil
         copiedSong = nil
         destination = .unassigned
         score = ScoreOptions()
@@ -114,6 +117,7 @@ final class StudioViewModel: ObservableObject {
         }
         if options.score.preservation != .off {
             select(.yue)
+            reference = nil
         }
         chooseDestination(target)
         score = options.score.preservation == .off ? ScoreOptions() : options.score
@@ -124,6 +128,7 @@ final class StudioViewModel: ObservableObject {
             return
         }
         score = ScoreOptions()
+        reference = nil
         copiedSong = song
         destination = .inherit
         draft = song.draft
@@ -159,13 +164,14 @@ final class StudioViewModel: ObservableObject {
             return
         }
         if model != .yue {
+            reference = nil
             preserve(.off)
         }
         draft.model = model
     }
 
     func generate() {
-        guard draft.isValid, provider.state.ready, provider.state.busy == false, let value = seed.next() else {
+        guard referenceFits, draft.isValid, provider.state.ready, provider.state.busy == false, let value = seed.next() else {
             return
         }
         draft.seed = value
@@ -173,7 +179,10 @@ final class StudioViewModel: ObservableObject {
         if let mode = preservation.mode, request.engine == .yue, copiedSong != nil {
             request.mode = mode
         }
-        provider.generate(request, copying: copiedSong, score: score, destination: destination)
+        if let reference {
+            request.mode = reference.info.mode.composition
+        }
+        provider.generate(request, copying: copiedSong, score: score, destination: destination, reference: reference)
     }
 
     func enterSeed(_ value: String) {
@@ -326,20 +335,6 @@ final class StudioViewModel: ObservableObject {
 
     func favorite(_ song: Song) {
         provider.favorite(song)
-    }
-
-    func export(_ song: Song) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.wav]
-        panel.nameFieldStringValue = song.title.replacingOccurrences(of: "/", with: "-") + ".wav"
-        guard panel.runModal() == .OK, let url = panel.url, url.standardizedFileURL != song.audio.standardizedFileURL else {
-            return
-        }
-        do {
-            try Data(contentsOf: song.audio, options: .mappedIfSafe).write(to: url, options: .atomic)
-        } catch {
-            provider.report(error)
-        }
     }
 
     // MARK: - Private methods

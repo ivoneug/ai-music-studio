@@ -43,7 +43,8 @@ protocol StudioProviderProtocol: AnyObject {
     func select(_ model: MusicModel)
     func exportAlbum(_ id: UUID, to folder: URL) async throws -> URL
     func changeProject(_ change: ProjectChange) -> Bool
-    func generate(_ draft: Draft, copying source: Song?, score: ScoreOptions, destination: ProjectDestination)
+    func readReference(_ url: URL) async throws -> ReferenceSource
+    func generate(_ draft: Draft, copying source: Song?, score: ScoreOptions, destination: ProjectDestination, reference: AudioReference?)
     func revise(_ revision: Revision)
     func loadHistory(_ source: Song)
     func reinterpret(_ source: Song, edit: SectionEdit)

@@ -217,8 +217,17 @@ extension StudioProvider: StudioProviderProtocol {
         _ draft: Draft,
         copying source: Song? = nil,
         score: ScoreOptions = ScoreOptions(),
-        destination: ProjectDestination = .inherit
+        destination: ProjectDestination = .inherit,
+        reference: AudioReference? = nil
     ) {
+        if let reference {
+            guard draft.engine == .yue, score.preservation == .off, reference.valid,
+                  reference.info.fits(draft.targetDuration), draft.mode == reference.info.mode.composition else {
+                return
+            }
+            submit(draft, revision: nil, parent: source?.id, destination: destination, reference: reference)
+            return
+        }
         if score.preservation == .off {
             submit(draft, revision: nil, parent: source?.id, destination: destination)
             return
@@ -243,7 +252,10 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     @MainActor
-    private func submit(_ draft: Draft, revision: Revision?, parent: UUID? = nil, destination: ProjectDestination = .inherit) {
+    private func submit(
+        _ draft: Draft, revision: Revision?, parent: UUID? = nil,
+        destination: ProjectDestination = .inherit, reference: AudioReference? = nil
+    ) {
         guard draft.isValid, state.busy == false,
               revision?.kind == .cover || state.installed.contains(draft.engine),
               revision != nil || draft.engine == state.model else {
@@ -256,7 +268,8 @@ extension StudioProvider: StudioProviderProtocol {
             title: draft.displayTitle,
             draft: draft,
             sourceID: revision?.source.id ?? parent,
-            operation: revision?.kind
+            operation: revision?.kind,
+            reference: reference?.info
         )
         job = Task { @MainActor in
             defer {
@@ -266,7 +279,7 @@ extension StudioProvider: StudioProviderProtocol {
                 return
             }
             do {
-                try await render(song, revision: revision, destination: destination)
+                try await render(song, revision: revision, destination: destination, reference: reference)
             } catch where Task.isCancelled {
                 return
             } catch {

@@ -5,10 +5,33 @@ import Foundation
 @MainActor
 extension StudioProvider {
 
-    func render(_ song: Song, revision: Revision?, destination: ProjectDestination = .inherit) async throws {
+    func readReference(_ url: URL) async throws -> ReferenceSource {
+        try await ReferenceSource.read(url)
+    }
+
+    func render(
+        _ song: Song, revision: Revision?, destination: ProjectDestination = .inherit,
+        reference: AudioReference? = nil
+    ) async throws {
         var codes: String?
         var score: String?
-        if let revision, revision.kind == .cover {
+        var operation = revision?.kind
+        if let reference {
+            guard let input = try await referenceInput(reference), state.cancelling == false else {
+                return
+            }
+            if reference.info.mode == .continuation {
+                codes = input
+                operation = .extend
+            } else {
+                score = input
+                operation = .cover
+            }
+            state.status = Localizations.Stage.loading
+            state.progress = nil
+            state.remaining = nil
+            changes.send()
+        } else if let revision, revision.kind == .cover {
             score = try await coverScore(revision, mode: song.draft.mode)
             guard state.cancelling == false, score != nil else {
                 return
@@ -44,10 +67,10 @@ extension StudioProvider {
                 try? manager.removeItem(at: folder)
             }
         }
-        let data = try song.draft.requestData(audioCodes: codes, operation: revision?.kind, score: score)
+        let data = try song.draft.requestData(audioCodes: codes, operation: operation, score: score)
         try data.write(to: input, options: .atomic)
         let tool = song.draft.engine == .yue ? "yue-synth" : "mm-synth"
-        let context = revision?.kind == .cover ? "24576" : song.draft.context
+        let context = operation == .cover ? "24576" : song.draft.context
         guard try await runEngine(tool, input: input, output: song.audio, context: context) else {
             return
         }
@@ -58,11 +81,11 @@ extension StudioProvider {
             guard state.cancelling == false else {
                 return
             }
-            if revision?.kind == .cover, replay.abc != score {
+            if operation == .cover, replay.abc != score {
                 throw CocoaError(.fileReadCorruptFile)
             }
             if let codes {
-                let matches = revision?.kind == .extend
+                let matches = operation == .extend
                     ? replay.semanticTokens.hasPrefix(codes + ",")
                     : replay.semanticTokens == codes
                 guard matches, replay.abc == score else {
@@ -78,6 +101,45 @@ extension StudioProvider {
 
 @MainActor
 private extension StudioProvider {
+
+    func referenceInput(_ reference: AudioReference) async throws -> String? {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: folder) }
+        let audio = folder.appending(path: "reference.wav")
+        let data = try await SectionMixer.clip(source: reference.source.audio, range: reference.info.range)
+        try Task.checkCancellation()
+        try data.write(to: audio)
+        let update: @Sendable (Int, Int) async -> Void = { index, count in
+            await self.showDownload(index, count)
+        }
+        if reference.info.mode != .continuation {
+            if models.transcriptionReady == false {
+                try await models.installTranscriber(update: update)
+            }
+            try Task.checkCancellation()
+            return try await transcribe(audio, mode: reference.info.mode.composition)
+        }
+        try await models.installTokenizer(update: update)
+        try Task.checkCancellation()
+        let csv = folder.appending(path: "codes.csv")
+        let command = Command(
+            executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/yue-tokenize"),
+            arguments: ["--model", YueWeights.tokenizer.destination.path, "--audio", audio.path, "--out", csv.path]
+        )
+        state.status = Localizations.Reference.tokenizing
+        changes.send()
+        guard await run(command), state.cancelling == false else {
+            return nil
+        }
+        let codes = try String(contentsOf: csv, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let frames = codes.split(separator: ",", omittingEmptySubsequences: false)
+        guard frames.count >= SectionEdit.rate, frames.allSatisfy({ UInt16($0).map { $0 < 32768 } == true }) else {
+            throw ReferenceError.invalid
+        }
+        return frames.prefix(reference.info.range.count).joined(separator: ",")
+    }
 
     func coverScore(_ selection: Revision, mode: Composition) async throws -> String? {
         let update: @Sendable (Int, Int) async -> Void = { index, count in
