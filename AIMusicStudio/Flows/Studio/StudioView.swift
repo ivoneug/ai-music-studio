@@ -15,8 +15,9 @@ struct StudioView: View {
         } detail: {
             VStack(spacing: .zero) {
                 switch section {
-                case .create:
+                case .home:
                     CreateView(model: model)
+                        .id(model.draftID)
                 case .library:
                     library(model.state.songs, empty: Localizations.Studio.empty)
                 case .favorites:
@@ -106,6 +107,19 @@ struct StudioView: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .top) {
+            Button(action: model.newSong) {
+                Label(Localizations.Studio.newSong, systemImage: "plus")
+                    .labelStyle(.titleAndIcon)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .keyboardShortcut("n", modifiers: .command)
+            .disabled(model.state.busy)
+            .padding(.horizontal, Margin.x6)
+            .padding(.vertical, Margin.x4)
+        }
     }
 
     private var settings: some View {
@@ -269,8 +283,8 @@ private extension RootCoordinator.NavigationEvent {
 
     var label: String {
         switch self {
-        case .create:
-            return Localizations.Studio.create
+        case .home:
+            return Localizations.Studio.home
         case .library:
             return Localizations.Studio.library
         case .favorites:
@@ -282,8 +296,8 @@ private extension RootCoordinator.NavigationEvent {
 
     var symbol: String {
         switch self {
-        case .create:
-            return "plus.circle"
+        case .home:
+            return "house"
         case .library:
             return "music.note.list"
         case .favorites:

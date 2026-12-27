@@ -72,6 +72,30 @@ final class CopySongTests: XCTestCase {
     }
 
     @MainActor
+    func testHomeRetainsDraftAndNewSongClearsIt() {
+        let navigation = CurrentValueSubject<RootCoordinator.NavigationEvent?, Never>(nil)
+        let model = makeModel(navigation)
+        model.reuse(source)
+        model.preserve(.full)
+        model.transpose(Transposition(semitones: 5))
+        let previous = model.draftID
+        model.open(.library)
+        model.open(.home)
+        XCTAssertEqual(model.draft, source.draft)
+        XCTAssertEqual(model.shift.semitones, 5)
+        XCTAssertEqual(previous, model.draftID)
+        model.open(.favorites)
+        model.newSong()
+        XCTAssertEqual(navigation.value, .home)
+        XCTAssertNotEqual(previous, model.draftID)
+        XCTAssertEqual(model.draft, Draft())
+        XCTAssertNil(model.copiedSong)
+        XCTAssertFalse(model.seed.locked)
+        XCTAssertEqual(model.preservation, .off)
+        XCTAssertEqual(model.shift, Transposition())
+    }
+
+    @MainActor
     private func makeModel(_ navigation: CurrentValueSubject<RootCoordinator.NavigationEvent?, Never> = .init(nil)) -> StudioViewModel {
         let provider = StudioProvider(
             process: ProcessService(),

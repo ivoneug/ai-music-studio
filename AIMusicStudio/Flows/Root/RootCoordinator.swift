@@ -8,14 +8,14 @@ final class RootCoordinator: ObservableObject {
 
     // MARK: - Nested types
     enum NavigationEvent: String, CaseIterable {
-        case create
+        case home
         case library
         case favorites
         case settings
     }
 
     // MARK: - Properties
-    @Published private(set) var section = NavigationEvent.create
+    @Published private(set) var section = NavigationEvent.home
     let studio: StudioViewModel
     private let navigation = CurrentValueSubject<NavigationEvent?, Never>(nil)
     private var cancellables = Set<AnyCancellable>()

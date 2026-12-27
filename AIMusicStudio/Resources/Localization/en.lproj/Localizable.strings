@@ -1,4 +1,3 @@
-"studio.create" = "Create";
 "studio.library" = "Library";
 "studio.favorites" = "Favorites";
 "studio.recent" = "Recent";
@@ -133,6 +132,8 @@
 "transpose.warning" = "The accompaniment stays in its original key. A shift other than an octave may clash with the chords.";
 "transpose.missing" = "No vocal notes found. Choose Whole song or set the shift to zero.";
 "transpose.unsupported" = "This score cannot be transposed. Check the key and notation or set the shift to zero.";
+"studio.home" = "Home";
+"studio.newSong" = "New song";
 "preserve.help" = "What can I preserve?";
 "copy.title" = "Copy song settings";
 "copy.settings" = "Source song settings";

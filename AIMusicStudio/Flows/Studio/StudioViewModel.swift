@@ -13,6 +13,7 @@ final class StudioViewModel: ObservableObject {
     @Published private var storedDraft = Draft()
     @Published private(set) var seed = SeedSelection()
     @Published var copyOptions: CopyOptions?
+    @Published private(set) var draftID = UUID()
     @Published var pendingDeletion: Song?
     @Published var editSource: Song?
     @Published private(set) var music: MusicAnalysis?
@@ -61,6 +62,19 @@ final class StudioViewModel: ObservableObject {
         navigation.send(section)
     }
 
+    func newSong() {
+        guard provider.state.busy == false else {
+            return
+        }
+        copyOptions = nil
+        copiedSong = nil
+        score = ScoreOptions()
+        seed = SeedSelection()
+        draft = Draft()
+        draftID = UUID()
+        open(.home)
+    }
+
     func beginCopy(_ song: Song) {
         guard provider.state.busy == false else {
             return
@@ -107,7 +121,8 @@ final class StudioViewModel: ObservableObject {
         restored.enter(String(song.draft.resolvedSeed))
         restored.toggle()
         seed = restored
-        open(.create)
+        draftID = UUID()
+        open(.home)
     }
 
     func preserve(_ option: Preservation) {
