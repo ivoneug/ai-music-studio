@@ -175,3 +175,19 @@
 "projects.selected" = "Selected · %d";
 "projects.suggest" = "Related versions";
 "projects.group" = "%@ · %d";
+
+"library.generation" = "New song";
+"library.copy" = "Copy";
+"library.extensionType" = "Extension";
+"library.search" = "Search titles, prompts, lyrics and notes";
+"library.filters" = "Filters";
+"library.engine" = "Engine";
+"library.type" = "Generation type";
+"library.all" = "All";
+"library.clear" = "Clear search and filters";
+"library.nothing" = "No matching songs";
+"library.note" = "Version note";
+"library.save" = "Save";
+"library.compare" = "Compare two tracks at the same playback position";
+"library.choose" = "Select two tracks for A/B comparison";
+"library.end" = "End comparison";

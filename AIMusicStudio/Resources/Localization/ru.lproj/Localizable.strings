@@ -175,3 +175,19 @@
 "projects.selected" = "Выбрано · %d";
 "projects.suggest" = "Связанные версии";
 "projects.group" = "%@ · %d";
+
+"library.generation" = "Новая песня";
+"library.copy" = "Копия";
+"library.extensionType" = "Продолжение";
+"library.search" = "Поиск по названию, промпту, тексту и заметкам";
+"library.filters" = "Фильтры";
+"library.engine" = "Движок";
+"library.type" = "Тип генерации";
+"library.all" = "Все";
+"library.clear" = "Сбросить поиск и фильтры";
+"library.nothing" = "Ничего не найдено";
+"library.note" = "Заметка к версии";
+"library.save" = "Сохранить";
+"library.compare" = "Сравнить два трека на одной позиции";
+"library.choose" = "Выберите два трека для сравнения A/B";
+"library.end" = "Завершить сравнение";

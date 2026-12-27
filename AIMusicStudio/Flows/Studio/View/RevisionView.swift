@@ -136,7 +136,7 @@ extension Draft {
     }
 
     var qualityTitle: String {
-        switch steps {
+        switch qualitySteps {
         case 12:
             return Localizations.Studio.fast
         case 60:
