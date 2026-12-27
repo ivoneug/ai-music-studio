@@ -29,6 +29,8 @@ enum ProjectDestination: Hashable {
 }
 
 enum ProjectChange {
+    case album(AlbumChange)
+    case forget(UUID)
     case create(MusicProject)
     case rename(UUID, String)
     case delete(UUID)
@@ -41,6 +43,16 @@ struct ProjectCatalog: Codable, Equatable {
 
     private(set) var projects: [MusicProject] = []
 
+    private(set) var albums: [MusicAlbum] = []
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        projects = try values.decode([MusicProject].self, forKey: .projects)
+        albums = try values.decodeIfPresent([MusicAlbum].self, forKey: .albums) ?? []
+    }
+
     func project(_ id: UUID) -> MusicProject? {
         projects.first { $0.id == id }
     }
@@ -51,6 +63,14 @@ struct ProjectCatalog: Codable, Equatable {
 
     mutating func reconcile(_ songs: [Song]) {
         let available = Set(songs.map(\.id))
+        for index in albums.indices {
+            albums[index].entries.removeAll { entry in
+                if case .version(let id) = entry {
+                    return available.contains(id) == false
+                }
+                return false
+            }
+        }
         for index in projects.indices {
             projects[index].remove(projects[index].tracks.subtracting(available))
         }
@@ -58,6 +78,13 @@ struct ProjectCatalog: Codable, Equatable {
 
     mutating func apply(_ change: ProjectChange, songs: [Song]) throws {
         switch change {
+        case .album(let update):
+            try applyAlbum(update, songs: songs)
+        case .forget(let id):
+            try apply(.move([id], nil), songs: songs)
+            for index in albums.indices {
+                albums[index].entries.removeAll { $0 == .version(id) }
+            }
         case .create(var project):
             guard self.project(project.id) == nil else {
                 throw CocoaError(.fileWriteFileExists)
@@ -75,6 +102,9 @@ struct ProjectCatalog: Codable, Equatable {
         case .delete(let id):
             let index = try position(id)
             projects.remove(at: index)
+            for album in albums.indices {
+                albums[album].entries.removeAll { $0 == .master(id) }
+            }
         case .move(let ids, let destination):
             let target = try destination.map(position)
             guard target == nil || ids.isSubset(of: Set(songs.map(\.id))) else {
@@ -104,6 +134,43 @@ struct ProjectCatalog: Codable, Equatable {
                 projects[index].master = track
             }
         }
+    }
+
+    private mutating func applyAlbum(_ change: AlbumChange, songs: [Song]) throws {
+        switch change {
+        case .create(var album):
+            guard self.album(album.id) == nil else {
+                throw CocoaError(.fileWriteFileExists)
+            }
+            try validate(album.entries, songs: songs)
+            album.name = try checked(album.name)
+            albums.append(album)
+        case .rename(let id, let name):
+            let index = try albumPosition(id)
+            albums[index].name = try checked(name)
+        case .delete(let id):
+            let index = try albumPosition(id)
+            albums.remove(at: index)
+        case .order(let id, let ids):
+            let index = try albumPosition(id)
+            try validate(ids, songs: songs)
+            albums[index].entries = ids
+        }
+    }
+
+    private func validate(_ entries: [AlbumEntry], songs: [Song]) throws {
+        let allowed = Set(projects.map { AlbumEntry.master($0.id) } + songs.map { AlbumEntry.version($0.id) })
+        let unique = Set(entries)
+        guard unique.count == entries.count, unique.isSubset(of: allowed) else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+    }
+
+    private func albumPosition(_ id: UUID) throws -> Int {
+        guard let index = albums.firstIndex(where: { $0.id == id }) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return index
     }
 
     private func checked(_ name: String) throws -> String {

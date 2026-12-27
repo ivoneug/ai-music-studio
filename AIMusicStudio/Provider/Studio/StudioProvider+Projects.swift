@@ -36,10 +36,11 @@ extension StudioProvider {
     }
 
     func forgetProjectMember(_ song: Song) {
-        guard state.catalog.containing(song.id) != nil else {
+        guard state.catalog.containing(song.id) != nil ||
+                state.catalog.albums.contains(where: { $0.entries.contains(.version(song.id)) }) else {
             return
         }
-        if saveProjectChange(.move([song.id], nil)) == false {
+        if saveProjectChange(.forget(song.id)) == false {
             state.catalog.reconcile(state.songs)
         }
     }
