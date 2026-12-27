@@ -29,6 +29,7 @@ final class RenderTests: XCTestCase {
         let sourceReplay = try await repository.yueReplay(for: source)
         provider.select(.miniMax)
         var cover = Revision(source: source, kind: .cover)
+        cover.cover.title = "New arrangement"
         cover.cover.style = "Acoustic guitar, warm double bass, ballad"
         let phases = await render(provider) {
             provider.revise(cover)
@@ -38,13 +39,15 @@ final class RenderTests: XCTestCase {
         XCTAssertFalse(phases.contains(.score))
         let song = try XCTUnwrap(provider.state.current)
         XCTAssertEqual(song.operation, .cover)
+        XCTAssertEqual(song.title, "New arrangement")
         XCTAssertEqual(song.sourceID, source.id)
         let replay = try await repository.yueReplay(for: song)
         XCTAssertTrue(ScoreParser.valid(try XCTUnwrap(replay.abc)))
         XCTAssertNotEqual(replay.semanticTokens, sourceReplay.semanticTokens)
         XCTAssertGreaterThan(try WaveformParser.peaks(url: song.audio).max() ?? 0, 0)
         XCTAssertTrue(try repository.songs().contains(song))
-        cover.cover.source = .saved
+        cover.cover.score.shift = Transposition(semitones: 5)
+        cover.cover.score.source = .saved
         let savedPhases = await render(provider) {
             provider.revise(cover)
         }
@@ -52,7 +55,8 @@ final class RenderTests: XCTestCase {
         let second = try XCTUnwrap(provider.state.current)
         XCTAssertNotEqual(song.id, second.id)
         let secondReplay = try await repository.yueReplay(for: second)
-        XCTAssertEqual(secondReplay.abc, sourceReplay.abc)
+        let originalScore = try XCTUnwrap(sourceReplay.abc)
+        XCTAssertEqual(secondReplay.abc, try ScoreTransposer.apply(cover.cover.score.shift, to: originalScore))
         XCTAssertEqual(try Data(contentsOf: source.audio), original)
     }
 
@@ -171,8 +175,8 @@ final class RenderTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: track.audio.path))
         if ProcessInfo.processInfo.environment["STUDIO_COVER"] == "1", models.ready(.yue) {
             var cover = Revision(source: track, kind: .cover)
-            cover.cover.source = .file
-            cover.cover.notation = """
+            cover.cover.score.source = .file
+            cover.cover.score.notation = """
             X:1
             T:
             M:4/4
@@ -190,7 +194,7 @@ final class RenderTests: XCTestCase {
             XCTAssertEqual(result.draft.engine, .yue)
             XCTAssertEqual(result.sourceID, track.id)
             let saved = try await TestLibrary().yueReplay(for: result)
-            XCTAssertEqual(saved.abc, cover.cover.notation)
+            XCTAssertEqual(saved.abc, cover.cover.score.notation)
         }
     }
 
@@ -275,6 +279,12 @@ final class RenderTests: XCTestCase {
                 }
             }
         start()
+        guard provider.state.busy else {
+            subscription.cancel()
+            completion.fulfill()
+            XCTFail("Render did not start")
+            return []
+        }
         await fulfillment(of: [completion], timeout: 300)
         subscription.cancel()
         XCTAssertNil(provider.state.failure)

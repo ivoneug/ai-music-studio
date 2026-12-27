@@ -8,7 +8,6 @@ struct CoverView: View {
     @Environment(\.dismiss) private var dismiss
     @State var selection: Revision
     @ObservedObject var model: StudioViewModel
-    @State private var invalidFile = false
     @State private var importing = false
 
     // MARK: - Computed properties
@@ -17,7 +16,7 @@ struct CoverView: View {
     }
 
     private var needsTranscriber: Bool {
-        selection.cover.source == .audio && model.state.transcriptionReady == false
+        selection.cover.score.transcribes && model.state.transcriptionReady == false
     }
 
     private var action: String {
@@ -26,7 +25,7 @@ struct CoverView: View {
 
     // MARK: - Layout
     var body: some View {
-        VStack(alignment: .leading, spacing: Margin.x8) {
+        VStack(alignment: .leading, spacing: Margin.x6) {
             HStack {
                 Text(Localizations.Cover.title).font(.title2.bold())
                 Text(selection.source.title)
@@ -38,7 +37,19 @@ struct CoverView: View {
             Text(selection.source.draft.instrumental ? Localizations.Cover.instrumental : Localizations.Cover.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            score
+            HStack(spacing: Margin.x5) {
+                Text(Localizations.Cover.name).font(.headline)
+                TextField(selection.source.title, text: $selection.cover.title)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(Localizations.Cover.name)
+            }
+            ScoreOptionsView(
+                score: $selection.cover.score,
+                importing: $importing,
+                song: selection.source,
+                instrumental: selection.source.draft.instrumental,
+                model: model
+            )
             VStack(alignment: .leading, spacing: Margin.x3) {
                 Text(Localizations.Cover.style).font(.headline)
                 TextEditor(text: $selection.cover.style)
@@ -72,9 +83,6 @@ struct CoverView: View {
             if needsEngine {
                 Label(Localizations.Cover.models, systemImage: "arrow.down.circle")
             }
-            if needsTranscriber {
-                Label(Localizations.Cover.transcriber, systemImage: "arrow.down.circle")
-            }
             HStack {
                 Spacer()
                 Button(Localizations.Studio.cancel) {
@@ -95,51 +103,6 @@ struct CoverView: View {
             let length = await model.coverDuration(selection.source)
             if selection.duration == initial, Task.isCancelled == false {
                 selection.duration = length
-            }
-        }
-    }
-
-    private var score: some View {
-        VStack(alignment: .leading, spacing: Margin.x4) {
-            Picker(Localizations.Cover.score, selection: $selection.cover.source) {
-                Text(Localizations.Cover.audio).tag(CoverOptions.Source.audio)
-                if selection.source.draft.engine == .yue && selection.source.draft.mode == .auto {
-                    Text(Localizations.Cover.saved).tag(CoverOptions.Source.saved)
-                }
-                Text(Localizations.Cover.file).tag(CoverOptions.Source.file)
-            }
-            .pickerStyle(.segmented)
-            if selection.cover.source == .file {
-                HStack {
-                    Button(Localizations.Cover.choose) {
-                        Task {
-                            importing = true
-                            defer {
-                                importing = false
-                            }
-                            do {
-                                if let (name, data) = try await model.importScore() {
-                                    selection.cover.filename = name
-                                    selection.cover.notation = data
-                                    invalidFile = false
-                                }
-                            } catch {
-                                selection.cover.filename = nil
-                                selection.cover.notation = nil
-                                invalidFile = true
-                            }
-                        }
-                    }
-                    .disabled(importing)
-                    if let name = selection.cover.filename {
-                        Text(name).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                if invalidFile {
-                    Text(Localizations.Cover.invalid)
-                        .font(.caption)
-                        .foregroundStyle(Colors.failure.color)
-                }
             }
         }
     }

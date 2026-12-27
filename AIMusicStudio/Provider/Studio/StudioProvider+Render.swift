@@ -9,10 +9,10 @@ extension StudioProvider {
         var codes: String?
         var score: String?
         if let revision, revision.kind == .cover {
-            guard let notation = try await coverScore(revision), state.cancelling == false else {
+            score = try await coverScore(revision, mode: song.draft.mode)
+            guard state.cancelling == false, score != nil else {
                 return
             }
-            score = notation
             state.status = Localizations.Stage.loading
             state.progress = nil
             state.remaining = nil
@@ -79,7 +79,7 @@ extension StudioProvider {
 @MainActor
 private extension StudioProvider {
 
-    func coverScore(_ selection: Revision) async throws -> String? {
+    func coverScore(_ selection: Revision, mode: Composition) async throws -> String? {
         let update: @Sendable (Int, Int) async -> Void = { index, count in
             await self.showDownload(index, count)
         }
@@ -87,25 +87,40 @@ private extension StudioProvider {
             try await models.install(.yue, update: update)
         }
         try Task.checkCancellation()
-        switch selection.cover.source {
+        let options = selection.cover.score
+        let notation: String?
+        switch options.source {
         case .file:
-            return selection.cover.notation
+            notation = options.notation
         case .saved:
-            guard let score = try await library.yueReplay(for: selection.source).abc, ScoreParser.valid(score) else {
+            guard let saved = try await library.yueReplay(for: selection.source).abc,
+                  ScoreParser.valid(saved, mode: selection.source.draft.mode) else {
                 state.failure = Localizations.Cover.invalid
                 return nil
             }
-            return score
+            notation = saved
         case .audio:
             if models.transcriptionReady == false {
                 try await models.installTranscriber(update: update)
             }
             try Task.checkCancellation()
-            return try await transcribe(selection.source.audio)
+            notation = try await transcribe(selection.source.audio, mode: mode)
         }
+        guard let notation else {
+            return nil
+        }
+        let original = mode == .melody ? ScoreParser.melody(notation) : notation
+        do {
+            return try ScoreTransposer.apply(options.shift, to: original)
+        } catch ScoreTransposer.Failure.missingVocal {
+            state.failure = Localizations.Transpose.missing
+        } catch {
+            state.failure = Localizations.Transpose.unsupported
+        }
+        return nil
     }
 
-    func transcribe(_ audio: URL) async throws -> String? {
+    func transcribe(_ audio: URL, mode: Composition) async throws -> String? {
         let manager = FileManager.default
         let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
         try manager.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -116,6 +131,7 @@ private extension StudioProvider {
         let command = Command(
             executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/yue-transcribe"),
             arguments: ["--model", YueWeights.transcriber.destination.path, "--audio", audio.path, "--out", score.path]
+                + (mode == .melody ? ["--melody-only"] : [])
         )
         state.status = Localizations.Stage.transcribe
         changes.send()
@@ -123,7 +139,7 @@ private extension StudioProvider {
             return nil
         }
         do {
-            return try await ScoreParser.read(score)
+            return try await ScoreParser.read(score, mode: mode)
         } catch {
             state.failure = Localizations.Cover.invalid
             return nil

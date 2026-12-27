@@ -37,6 +37,17 @@ enum Composition: String, Codable, CaseIterable {
     case melody
     case direct = "off"
 
+    var explanation: String {
+        switch self {
+        case .auto:
+            return Localizations.Studio.autoHelp
+        case .melody:
+            return Localizations.Studio.melodyHelp
+        case .direct:
+            return Localizations.Studio.directHelp
+        }
+    }
+
     var title: String {
         switch self {
         case .auto:
@@ -47,4 +58,51 @@ enum Composition: String, Codable, CaseIterable {
             return Localizations.Studio.direct
         }
     }
+}
+
+enum Preservation: CaseIterable {
+    case off
+    case melody
+    case full
+
+    var mode: Composition? {
+        switch self {
+        case .off:
+            return nil
+        case .melody:
+            return .melody
+        case .full:
+            return .auto
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .off:
+            return Localizations.Preserve.off
+        case .melody:
+            return Localizations.Studio.melody
+        case .full:
+            return Localizations.Preserve.full
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .off:
+            return Localizations.Preserve.offHelp
+        case .melody:
+            return Localizations.Preserve.melodyHelp
+        case .full:
+            return Localizations.Preserve.fullHelp
+        }
+    }
+}
+
+extension Song {
+
+    func hasScore(for mode: Composition) -> Bool {
+        draft.engine == .yue && (draft.mode == .auto || (draft.mode == .melody && mode == .melody))
+    }
+
 }

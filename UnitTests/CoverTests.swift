@@ -16,6 +16,50 @@ final class CoverTests: XCTestCase {
     "Dm"D E F A|"Gm"G2 D2|
     """
 
+    func testPreservedMelodyKeepsNotesWithoutChordsOrTokens() throws {
+        let full = score + "\nV: Ins name=\"Acoustic\"\n\"A7/C#\"ABcd|"
+        let melody = ScoreParser.melody(full)
+        XCTAssertTrue(melody.hasSuffix("D E F A|G2 D2|\nV: Ins name=\"Acoustic\"\nABcd|"))
+        XCTAssertTrue(ScoreParser.valid(melody, mode: .melody))
+        XCTAssertFalse(ScoreParser.valid(melody))
+        var draft = Draft(style: "Piano", lyrics: "New verse", instrumental: false, composition: .melody)
+        let data = try draft.requestData(operation: .cover, score: melody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["cot"] as? String, "melody")
+        XCTAssertEqual(json["abc"] as? String, melody)
+        XCTAssertEqual(json["lyrics"] as? String, draft.lyrics)
+        XCTAssertNil(json["semantic_tokens"])
+        XCTAssertNil(json["source_tokens"])
+        XCTAssertThrowsError(try draft.requestData(operation: .cover, score: full))
+        draft.mode = .direct
+        XCTAssertThrowsError(try draft.requestData(operation: .cover, score: melody))
+    }
+
+    func testCoverTitleRoundTrip() throws {
+        let source = Song(id: UUID(), date: Date(), title: "Original", draft: Draft(style: "Pop"))
+        var cover = Revision(source: source, kind: .cover)
+        XCTAssertEqual(cover.cover.title, source.title)
+        XCTAssertEqual(cover.cover.score.preservation, .full)
+        cover.cover.title = "  "
+        XCTAssertEqual(cover.draft.displayTitle, source.title)
+        cover.cover.title = "  Piano version  "
+        let draft = cover.draft
+        let result = Song(id: UUID(), date: Date(), title: draft.displayTitle, draft: draft, sourceID: source.id, operation: .cover)
+        let repo = LibraryRepository()
+        let folder = result.audio.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try Data().write(to: result.audio)
+        try repo.save(result)
+        let saved = try XCTUnwrap(repo.songs().first { $0.id == result.id })
+        XCTAssertEqual(saved.title, "Piano version")
+        XCTAssertEqual(saved.draft.title, saved.title)
+        XCTAssertEqual(saved.sourceID, source.id)
+        XCTAssertEqual(source.title, "Original")
+    }
+
     func testABCValidation() async throws {
         XCTAssertTrue(ScoreParser.valid(score))
         XCTAssertFalse(ScoreParser.valid("K:C\nCDEF|"))
@@ -36,11 +80,11 @@ final class CoverTests: XCTestCase {
         let source = Song(id: UUID(), date: Date(), title: "Test", draft: draft)
         var cover = Revision(source: source, kind: .cover)
         XCTAssertTrue(cover.valid)
-        cover.cover.source = .saved
+        cover.cover.score.source = .saved
         XCTAssertFalse(cover.valid)
-        cover.cover.source = .file
+        cover.cover.score.source = .file
         XCTAssertFalse(cover.valid)
-        cover.cover.notation = score
+        cover.cover.score.notation = score
         cover.cover.style = "Piano"
         cover.cover.seed = "99"
         XCTAssertTrue(cover.valid)
@@ -71,7 +115,7 @@ final class CoverTests: XCTestCase {
             XCTAssertTrue(cover.valid)
             XCTAssertEqual(cover.draft.mode, .auto)
             XCTAssertEqual(cover.draft.renderSeed, 21)
-            cover.cover.source = .saved
+            cover.cover.score.source = .saved
             XCTAssertEqual(cover.valid, mode == .auto)
         }
         XCTAssertEqual(ProgressParser.parse("[SheetSage] Decoding 300/5120")?.phase, .transcribe)

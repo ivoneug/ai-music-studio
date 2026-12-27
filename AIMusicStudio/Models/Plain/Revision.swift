@@ -52,7 +52,8 @@ struct Revision: Identifiable {
             result.style = cover.style
             result.seed = UInt32(cover.seed)
             result.acousticSeed = nil
-            result.title = source.title
+            let title = cover.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            result.title = title.isEmpty ? source.title : title
         }
         if kind == .rerender {
             result.acousticSeed = UInt32(acousticSeed)
@@ -71,6 +72,7 @@ struct Revision: Identifiable {
         steps = kind == .remaster ? (source.draft.steps < 30 ? 30 : 60) : source.draft.steps
         if kind == .cover {
             duration = max(Draft.durations.lowerBound, min(source.length, Draft.durations.upperBound))
+            cover.title = source.title
             cover.style = source.draft.style
             cover.seed = String(source.draft.resolvedSeed)
         }

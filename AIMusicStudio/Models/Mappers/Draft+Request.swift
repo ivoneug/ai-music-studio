@@ -36,7 +36,7 @@ private extension Draft {
 
     func yueRequest(codes: String?, operation: Revision.Kind?, score: String?) throws -> Data {
         if operation == .cover {
-            guard mode == .auto, codes == nil, let score, ScoreParser.valid(score) else {
+            guard codes == nil, let score, ScoreParser.valid(score, mode: mode) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
         } else if (codes == nil) != (operation == nil) || codes?.isEmpty == true {
