@@ -13,7 +13,7 @@ extension Draft {
         if engine == .yue {
             return try yueRequest(codes: audioCodes, operation: operation, score: score)
         }
-        guard operation != .rerender else {
+        guard operation != .rerender, operation != .cover else {
             throw CocoaError(.fileReadCorruptFile)
         }
         let request = RequestDTO(
@@ -35,7 +35,11 @@ extension Draft {
 private extension Draft {
 
     func yueRequest(codes: String?, operation: Revision.Kind?, score: String?) throws -> Data {
-        guard (codes == nil) == (operation == nil), codes?.isEmpty != true else {
+        if operation == .cover {
+            guard mode == .auto, codes == nil, let score, ScoreParser.valid(score) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        } else if (codes == nil) != (operation == nil) || codes?.isEmpty == true {
             throw CocoaError(.fileReadCorruptFile)
         }
         let request = YueRequestDTO(

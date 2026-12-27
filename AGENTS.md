@@ -116,7 +116,7 @@ RootCoordinator.NavigationEvent + CurrentValueSubject, переданный фа
 - Ключи — дот-нотация по экрану: `studio.duration`, `studio.generate`.
 ## 9. Движок
 
-- Запускать mm-synth, mm-lm и yue-synth через Process с аргументами и JSON DTO, без интерполяции текста в shell.
+- Запускать mm-synth, mm-lm, yue-transcribe и yue-synth через Process с аргументами и JSON DTO, без интерполяции текста в shell.
 - Сохранять EVICT_STRICT, не запускать две генерации одновременно. Изменения C++ хранить
   патчем в Scripts, после обновления проверить применение к чистой версии движка.
 - Проверять SHA-256 весов. Не логировать тексты и промпты. Не коммитить результаты.

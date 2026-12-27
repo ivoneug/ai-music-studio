@@ -7,12 +7,12 @@ final class StudioProvider {
 
     // MARK: - Properties
     private let process: ProcessServiceProtocol
-    private let models: ModelServiceProtocol
+    let models: ModelServiceProtocol
     let player: PlayerServiceProtocol
     let library: LibraryRepositoryProtocol
     let changes = PassthroughSubject<Void, Never>()
     private var handle: ProcessHandle?
-    private var installation: Task<Void, Never>?
+    private var job: Task<Void, Never>?
     private var sample: (RenderProgress, Date)?
     var state = StudioState()
     var previewTask: Task<Void, Never>?
@@ -48,9 +48,10 @@ final class StudioProvider {
     @MainActor
     func finish() {
         handle = nil
-        installation = nil
+        job = nil
         state.busy = false
         state.cancelling = false
+        state.transcriptionReady = models.transcriptionReady
         state.installed = Set(MusicModel.allCases.filter(models.ready))
         state.status = String.empty
         state.progress = nil
@@ -61,7 +62,7 @@ final class StudioProvider {
     // MARK: - Private methods
     @MainActor
     private func update(_ progress: RenderProgress) {
-        if let (first, date) = sample, first.phase == progress.phase, progress.phase != .score {
+        if let (first, date) = sample, first.phase == progress.phase, progress.phase != .score, progress.phase != .transcribe {
             state.remaining = progress.remaining(since: first, elapsed: Date().timeIntervalSince(date))
         } else {
             sample = (progress, Date())
@@ -69,6 +70,8 @@ final class StudioProvider {
         }
         state.progress = progress
         switch progress.phase {
+        case .transcribe:
+            state.status = Localizations.Stage.transcribe
         case .score:
             state.status = Localizations.Stage.score
         case .compose:
@@ -79,63 +82,6 @@ final class StudioProvider {
             state.status = progress.memory == 0 ? Localizations.Stage.yueDecode : Localizations.Stage.decode
         }
         changes.send()
-    }
-
-    @MainActor
-    private func render(_ song: Song, revision: Revision?) async throws {
-        var codes: String?
-        var score: String?
-        if let revision, revision.kind == .remaster || song.draft.engine == .yue {
-            do {
-                if song.draft.engine == .yue {
-                    let replay = try await library.yueReplay(for: revision.source)
-                    codes = replay.semanticTokens
-                    score = replay.abc
-                } else {
-                    codes = try await library.codes(for: revision.source)
-                }
-            } catch {
-                state.failure = Localizations.Error.replay
-                return
-            }
-            guard state.cancelling == false else {
-                return
-            }
-        }
-        let folder = song.audio.deletingLastPathComponent()
-        let input = folder.appending(path: "request.json")
-        let manager = FileManager.default
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        var saved = false
-        defer {
-            if saved == false {
-                try? manager.removeItem(at: folder)
-            }
-        }
-        let data = try song.draft.requestData(audioCodes: codes, operation: revision?.kind, score: score)
-        try data.write(to: input, options: .atomic)
-        let tool = song.draft.engine == .yue ? "yue-synth" : "mm-synth"
-        guard try await runEngine(tool, input: input, output: song.audio, context: song.draft.context) else {
-            return
-        }
-        var result = song
-        if song.draft.engine == .yue {
-            let replay = try await library.yueReplay(for: song)
-            result.semanticFrames = replay.semanticTokens.split(separator: ",").count
-            guard state.cancelling == false else {
-                return
-            }
-            if let codes {
-                let matches = revision?.kind == .extend
-                    ? replay.semanticTokens.hasPrefix(codes + ",")
-                    : replay.semanticTokens == codes
-                guard matches, replay.abc == score else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-            }
-        }
-        try publish(result)
-        saved = true
     }
 
     // MARK: - Internal methods
@@ -162,8 +108,16 @@ final class StudioProvider {
                 "--out", output.path
             ]
         )
+        return await run(command)
+    }
+
+    @MainActor
+    func run(_ command: Command) async -> Bool {
         let (output, child) = process.stream(command)
         handle = child
+        defer {
+            handle = nil
+        }
         var last = String.empty
         for await event in output {
             switch event {
@@ -199,6 +153,7 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     func activate() {
+        state.transcriptionReady = models.transcriptionReady
         state.installed = Set(MusicModel.allCases.filter(models.ready))
         do {
             state.songs = try library.songs()
@@ -226,7 +181,7 @@ extension StudioProvider: StudioProviderProtocol {
             return
         }
         start(Localizations.Stage.loading)
-        installation = Task { @MainActor in
+        job = Task { @MainActor in
             defer {
                 finish()
             }
@@ -243,7 +198,7 @@ extension StudioProvider: StudioProviderProtocol {
     }
 
     @MainActor
-    private func showDownload(_ index: Int, _ count: Int) {
+    func showDownload(_ index: Int, _ count: Int) {
         state.status = Localizations.Stage.download(index, count)
         changes.send()
     }
@@ -261,7 +216,8 @@ extension StudioProvider: StudioProviderProtocol {
 
     @MainActor
     private func submit(_ draft: Draft, revision: Revision?) {
-        guard draft.isValid, state.installed.contains(draft.engine), state.busy == false,
+        guard draft.isValid, state.busy == false,
+              revision?.kind == .cover || state.installed.contains(draft.engine),
               revision != nil || draft.engine == state.model else {
             return
         }
@@ -274,7 +230,7 @@ extension StudioProvider: StudioProviderProtocol {
             sourceID: revision?.source.id,
             operation: revision?.kind
         )
-        Task { @MainActor in
+        job = Task { @MainActor in
             defer {
                 finish()
             }
@@ -283,6 +239,8 @@ extension StudioProvider: StudioProviderProtocol {
             }
             do {
                 try await render(song, revision: revision)
+            } catch where Task.isCancelled {
+                return
             } catch {
                 report(error)
             }
@@ -294,8 +252,11 @@ extension StudioProvider: StudioProviderProtocol {
             return
         }
         state.cancelling = true
-        installation?.cancel()
-        handle?.cancel()
+        if let handle {
+            handle.cancel()
+        } else {
+            job?.cancel()
+        }
         changes.send()
     }
 

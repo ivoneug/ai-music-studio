@@ -6,6 +6,15 @@ import Foundation
 enum WaveformParser {
 
     // MARK: - Static methods
+    static func duration(_ url: URL) async throws -> Int {
+        let file = try AVAudioFile(forReading: url)
+        let seconds = Double(file.length) / file.fileFormat.sampleRate
+        guard seconds.isFinite, seconds > 0 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return Int(seconds.rounded())
+    }
+
     static func peaks(url: URL) throws -> [CGFloat] {
         let file = try AVAudioFile(forReading: url)
         guard file.length > 0,

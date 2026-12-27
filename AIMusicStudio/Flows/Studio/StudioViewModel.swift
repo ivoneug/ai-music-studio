@@ -98,8 +98,26 @@ final class StudioViewModel: ObservableObject {
         seed.toggle()
     }
 
+    func coverDuration(_ song: Song) async -> Int {
+        let seconds = (try? await WaveformParser.duration(song.audio)) ?? song.length
+        return min(max(seconds, Draft.durations.lowerBound), Draft.durations.upperBound)
+    }
+
+    func importScore() async throws -> (String, String)? {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [UTType(filenameExtension: "abc") ?? .plainText]
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return nil
+        }
+        let notation = try await ScoreParser.read(url)
+        return (url.lastPathComponent, notation)
+    }
+
     func revise(_ selection: Revision) {
-        guard selection.valid, provider.state.installed.contains(selection.source.draft.engine), provider.state.busy == false else {
+        guard selection.valid, provider.state.busy == false,
+              selection.kind == .cover || provider.state.installed.contains(selection.draft.engine) else {
             return
         }
         provider.revise(selection)

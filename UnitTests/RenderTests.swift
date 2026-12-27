@@ -7,6 +7,56 @@ import XCTest
 final class RenderTests: XCTestCase {
 
     @MainActor
+    func testEmbeddedCover() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STUDIO_COVER"] == "1")
+        let repository = LibraryRepository()
+        let provider = StudioProvider(process: ProcessService(), models: ModelService(), player: PlayerService(), library: repository)
+        provider.activate()
+        try XCTSkipUnless(provider.state.ready && provider.state.transcriptionReady)
+        let existing = provider.state.songs
+        defer {
+            provider.cancel()
+            for song in provider.state.songs where existing.contains(song) == false {
+                try? FileManager.default.removeItem(at: song.audio.deletingLastPathComponent())
+            }
+        }
+        let draft = Draft(style: "warm electric piano, 80s pop, instrumental", duration: 15, steps: 12, seed: 42)
+        _ = await render(provider) {
+            provider.generate(draft)
+        }
+        let source = try XCTUnwrap(provider.state.current)
+        let original = try Data(contentsOf: source.audio)
+        let sourceReplay = try await repository.yueReplay(for: source)
+        provider.select(.miniMax)
+        var cover = Revision(source: source, kind: .cover)
+        cover.cover.style = "Acoustic guitar, warm double bass, ballad"
+        let phases = await render(provider) {
+            provider.revise(cover)
+        }
+        XCTAssertTrue(phases.contains(.transcribe))
+        XCTAssertTrue(phases.contains(.compose))
+        XCTAssertFalse(phases.contains(.score))
+        let song = try XCTUnwrap(provider.state.current)
+        XCTAssertEqual(song.operation, .cover)
+        XCTAssertEqual(song.sourceID, source.id)
+        let replay = try await repository.yueReplay(for: song)
+        XCTAssertTrue(ScoreParser.valid(try XCTUnwrap(replay.abc)))
+        XCTAssertNotEqual(replay.semanticTokens, sourceReplay.semanticTokens)
+        XCTAssertGreaterThan(try WaveformParser.peaks(url: song.audio).max() ?? 0, 0)
+        XCTAssertTrue(try repository.songs().contains(song))
+        cover.cover.source = .saved
+        let savedPhases = await render(provider) {
+            provider.revise(cover)
+        }
+        XCTAssertFalse(savedPhases.contains(.transcribe))
+        let second = try XCTUnwrap(provider.state.current)
+        XCTAssertNotEqual(song.id, second.id)
+        let secondReplay = try await repository.yueReplay(for: second)
+        XCTAssertEqual(secondReplay.abc, sourceReplay.abc)
+        XCTAssertEqual(try Data(contentsOf: source.audio), original)
+    }
+
+    @MainActor
     func testEmbeddedYue() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["STUDIO_YUE"] == "1")
         let repository = TestLibrary()
@@ -119,6 +169,29 @@ final class RenderTests: XCTestCase {
         XCTAssertEqual(codes, original)
         XCTAssertEqual(provider.state.songs.count, 3)
         XCTAssertTrue(FileManager.default.fileExists(atPath: track.audio.path))
+        if ProcessInfo.processInfo.environment["STUDIO_COVER"] == "1", models.ready(.yue) {
+            var cover = Revision(source: track, kind: .cover)
+            cover.cover.source = .file
+            cover.cover.notation = """
+            X:1
+            T:
+            M:4/4
+            L:1/4
+            Q:1/4=120
+            K:C
+            "C"CDEF|"G"GABG|
+            """
+            cover.cover.style = "Soft piano"
+            let phases = await render(provider) {
+                provider.revise(cover)
+            }
+            XCTAssertFalse(phases.contains(.transcribe))
+            let result = try XCTUnwrap(provider.state.current)
+            XCTAssertEqual(result.draft.engine, .yue)
+            XCTAssertEqual(result.sourceID, track.id)
+            let saved = try await TestLibrary().yueReplay(for: result)
+            XCTAssertEqual(saved.abc, cover.cover.notation)
+        }
     }
 
     @MainActor

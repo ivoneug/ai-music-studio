@@ -7,6 +7,7 @@ struct DurationView: View {
     // MARK: - Properties
     @Binding var seconds: Int
     var minimum = Draft.durations.lowerBound
+    var allowsAuto = true
 
     // MARK: - Computed properties
     private var selected: Int {
@@ -37,7 +38,7 @@ struct DurationView: View {
                         seconds = preset
                     }
                 }
-                if minimum == Draft.durations.lowerBound {
+                if allowsAuto, minimum == Draft.durations.lowerBound {
                     Divider()
                     Button(Localizations.Studio.auto) {
                         seconds = 0

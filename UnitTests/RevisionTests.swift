@@ -226,6 +226,10 @@ final class RevisionTests: XCTestCase {
 }
 
 struct OfflineModels: ModelServiceProtocol {
+    let transcriptionReady = false
+
+    func installTranscriber(update: @escaping @Sendable (Int, Int) async -> Void) async throws {}
+
     func ready(_ model: MusicModel) -> Bool {
         false
     }

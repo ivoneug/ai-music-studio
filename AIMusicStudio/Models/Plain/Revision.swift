@@ -9,6 +9,7 @@ struct Revision: Identifiable {
         case extend
         case remaster
         case rerender
+        case cover
     }
 
     // MARK: - Properties
@@ -18,6 +19,7 @@ struct Revision: Identifiable {
     var duration: Int
     var steps: Int
     var acousticSeed = String.empty
+    var cover = CoverOptions()
 
     // MARK: - Computed properties
     var valid: Bool {
@@ -25,6 +27,8 @@ struct Revision: Identifiable {
             return false
         }
         switch kind {
+        case .cover:
+            return Draft.durations.contains(duration) && cover.valid(for: source) && draft.isValid
         case .extend:
             return source.edit == nil && duration > source.length && Draft.durations.contains(duration)
         case .remaster:
@@ -41,6 +45,15 @@ struct Revision: Identifiable {
         var result = source.draft
         result.seed = source.draft.resolvedSeed
         result.steps = steps
+        if kind == .cover {
+            result.model = .yue
+            result.mode = .auto
+            result.duration = duration
+            result.style = cover.style
+            result.seed = UInt32(cover.seed)
+            result.acousticSeed = nil
+            result.title = source.title
+        }
         if kind == .rerender {
             result.acousticSeed = UInt32(acousticSeed)
         }
@@ -56,6 +69,11 @@ struct Revision: Identifiable {
         self.kind = kind
         duration = Draft.presets.first { $0 > source.length } ?? Draft.durations.upperBound
         steps = kind == .remaster ? (source.draft.steps < 30 ? 30 : 60) : source.draft.steps
+        if kind == .cover {
+            duration = max(Draft.durations.lowerBound, min(source.length, Draft.durations.upperBound))
+            cover.style = source.draft.style
+            cover.seed = String(source.draft.resolvedSeed)
+        }
         if kind == .rerender {
             rollAcousticSeed()
         }

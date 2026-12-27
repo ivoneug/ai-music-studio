@@ -14,6 +14,17 @@ enum YueWeights {
         size: 530_497_344,
         hash: "93e49dfb1970e89ad64cacb17cf13b5d05f6bb30ef7ed3adae3050bcb728638a"
     )
+    static let transcriber = ModelFile(
+        name: "SheetSage2-Q8_0.gguf",
+        size: 105_629_856,
+        hash: "95d8fa8761753b4833782a52b68d5c0afa3bd3cfbc03d3dcbbf8ded0c13f611e"
+    )
+    static let encoder = ModelFile(
+        name: "MERT-v2-FullSong-Q8_0.gguf",
+        size: 902_283_712,
+        hash: "35a6032ec7e8123c02becdefc7bfe10a3adb33faa8a1951dc0af864b4494b8ef"
+    )
+    static let transcription = [transcriber, encoder]
     static let files = [model, vae]
     static let arguments = ["--model", model.destination.path, "--vae", vae.destination.path]
 }

@@ -95,3 +95,21 @@
 "studio.yueRemaster" = "Render the same musical tokens with more synthesis steps.";
 "stage.score" = "Writing score · token limit";
 "stage.yueDecode" = "Decoding audio";
+
+"cover.more" = "More actions";
+"cover.title" = "Cover";
+"cover.hint" = "Create a new YuE2 arrangement using melody and chords";
+"cover.note" = "YuE2 uses melody and chords as a guide. Lyrics carry over. Vocals, instruments and phrasing may change. The original stays in your library.";
+"cover.instrumental" = "YuE2 uses melody and chords as a guide for a new instrumental arrangement. The original stays in your library.";
+"cover.score" = "Score";
+"cover.audio" = "From audio";
+"cover.saved" = "Saved score";
+"cover.file" = "ABC file";
+"cover.choose" = "Choose ABC…";
+"cover.invalid" = "The score needs notes and chord symbols. Try a different source or a UTF-8 ABC file.";
+"cover.style" = "New arrangement";
+"cover.download" = "Download and create cover";
+"cover.models" = "YuE2 (4.34 GB)";
+"cover.transcriber" = "SheetSage2 + MERT (1.01 GB)";
+"cover.create" = "Create cover";
+"stage.transcribe" = "Transcribing melody and chords";

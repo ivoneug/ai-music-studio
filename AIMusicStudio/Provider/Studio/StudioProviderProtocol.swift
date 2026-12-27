@@ -12,6 +12,7 @@ struct StudioState {
     var songs: [Song] = []
     var current: Song?
     var model = MusicModel.defaultModel
+    var transcriptionReady = false
     var installed = Set<MusicModel>()
     var ready: Bool {
         installed.contains(model)

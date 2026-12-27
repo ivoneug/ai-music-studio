@@ -5,6 +5,7 @@ import Foundation
 struct RenderProgress: Equatable {
 
     enum Phase: String {
+        case transcribe
         case score
         case compose
         case render
@@ -33,6 +34,8 @@ enum ProgressParser {
         }
         let phase: RenderProgress.Phase
         switch (parts[0], parts[1]) {
+        case ("[SheetSage]", "Decoding"):
+            phase = .transcribe
         case ("[AR]", "Score"):
             phase = .score
         case ("[AR]", "Semantic"):

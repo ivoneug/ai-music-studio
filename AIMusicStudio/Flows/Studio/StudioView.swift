@@ -28,7 +28,11 @@ struct StudioView: View {
                 StudioFooter(model: model)
             }
             .sheet(item: $model.revision) { selection in
-                RevisionView(selection: selection, submit: model.revise)
+                if selection.kind == .cover {
+                    CoverView(selection: selection, model: model)
+                } else {
+                    RevisionView(selection: selection, submit: model.revise)
+                }
             }
             .sheet(item: $model.editSource) { source in
                 ReinterpretView(model: model, source: source)
@@ -122,28 +126,50 @@ struct StudioView: View {
 
     private func revisionButtons(_ song: Song) -> some View {
         HStack(spacing: Margin.x4) {
-            if song.draft.engine == .miniMax {
-                Button(Localizations.Edit.title) {
-                    model.editSource = song
+            Button(Localizations.Cover.title) {
+                model.revision = Revision(source: song, kind: .cover)
+            }
+            .help(Localizations.Cover.hint)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Margin.x4) {
+                    engineActions(song)
                 }
-            } else {
-                Button(Localizations.Studio.rerender) {
-                    model.revision = Revision(source: song, kind: .rerender)
+                Menu {
+                    engineActions(song)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
                 }
-                .help(Localizations.Studio.rerenderNote)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel(Localizations.Cover.more)
             }
-            Button(song.draft.extendTitle) {
-                model.revision = Revision(source: song, kind: .extend)
-            }
-            .disabled(song.edit != nil || song.length >= Draft.durations.upperBound)
-            Button(Localizations.Studio.remaster) {
-                model.revision = Revision(source: song, kind: .remaster)
-            }
-            .disabled(song.draft.steps >= 60)
+            .disabled(model.state.installed.contains(song.draft.engine) == false)
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
-        .disabled(model.state.busy || model.state.installed.contains(song.draft.engine) == false)
+        .disabled(model.state.busy)
+    }
+
+    @ViewBuilder
+    private func engineActions(_ song: Song) -> some View {
+        if song.draft.engine == .miniMax {
+            Button(Localizations.Edit.title) {
+                model.editSource = song
+            }
+        } else {
+            Button(Localizations.Studio.rerender) {
+                model.revision = Revision(source: song, kind: .rerender)
+            }
+            .help(Localizations.Studio.rerenderNote)
+        }
+        Button(song.draft.extendTitle) {
+            model.revision = Revision(source: song, kind: .extend)
+        }
+        .disabled(song.edit != nil || song.length >= Draft.durations.upperBound)
+        Button(Localizations.Studio.remaster) {
+            model.revision = Revision(source: song, kind: .remaster)
+        }
+        .disabled(song.draft.steps >= 60)
     }
 
     private func library(_ songs: [Song], empty: String) -> some View {
@@ -184,9 +210,9 @@ struct StudioView: View {
                     .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
+                .frame(minWidth: Margin.x(80), alignment: .leading)
                 Spacer()
                 revisionButtons(song)
-                    .fixedSize()
                     .layoutPriority(1)
                 Button {
                     model.favorite(song)

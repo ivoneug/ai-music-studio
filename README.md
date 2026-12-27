@@ -31,8 +31,8 @@ Each engine has its own files. You can install either one or both.
 
 | Engine | Download | Library actions |
 | --- | --- | --- |
-| [YuE2](https://huggingface.co/Serveurperso/YuE2-GGUF) | 4.34 GB | Re-render, Continue, Remaster |
-| [MiniMax Music 3](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) | 9.97 GB | Reinterpret, Extend, Remaster |
+| [YuE2](https://huggingface.co/Serveurperso/YuE2-GGUF) | 4.34 GB | Cover, Re-render, Continue, Remaster |
+| [MiniMax Music 3](https://huggingface.co/Serveurperso/MiniMax-Music3-GGUF) | 9.97 GB | Cover via YuE2, Reinterpret, Extend, Remaster |
 
 The optional `./Scripts/models.sh` installer downloads MiniMax only. Use one installer at a time.
 Both installers verify downloaded files with SHA-256. See the [MiniMax license](https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE).
@@ -65,6 +65,25 @@ so both the vocals and the backing can sound different.
 For example, if you like the melody but a word sounds doubled, try **Re-render**.
 The composition seed (`lm_seed`) stays fixed and only the acoustic seed (`seed`) changes.
 You can compare takes in the library and continue or remaster your favorite with its acoustic seed.
+
+## Cover with melody and chords
+
+Choose **Cover** on a YuE2 or MiniMax track in **Library** or **Favorites**.
+YuE2 creates a new arrangement using the original lyrics or instrumental setting.
+Pick a score source.
+
+- **From audio** transcribes the recording on your Mac. The first use may require
+  an additional 1.01 GB for SheetSage2 and MERT. Use this for the performance you actually hear.
+- **Saved score** reuses the plan from a YuE2 Auto track. The recorded performance can differ
+  from that plan, especially after continuing a song.
+- **ABC file** lets you supply a UTF-8 score with a key, notes and quoted chord symbols.
+  The file replaces the score for this cover only.
+
+Replace the style description with your new arrangement, for example *soft Rhodes piano,
+warm bass and brushed drums*. Check the duration, quality and seed, then click **Create cover**.
+The app saves a separate YuE2 track with its own tokens and a copy of the score.
+The score guides generation. Individual notes, timing and the singer’s voice can change.
+If no chords were detected, try another score source.
 
 ## From draft to final track with MiniMax
 
@@ -141,7 +160,7 @@ open AIMusicStudio.xcodeproj
 
 On the first run, `engine.sh` fetches pinned versions of both engines and GGML, applies
 the [progress](Scripts/progress.patch) and [Reinterpret](Scripts/reinterpret.patch) patches and builds the tools.
-Rerun it when updating an existing checkout to build all three helpers, including `yue-synth`.
+Rerun it when updating an existing checkout to build all four helpers, including `yue-transcribe`.
 Run the **AIMusicStudio** scheme with ⌘R. Repeat the project generation step after adding
 or removing files or editing localizations.
 
@@ -158,6 +177,8 @@ To include the end-to-end tests, install the model and prefix the `xcodebuild` c
 `TEST_RUNNER_STUDIO_RENDER=1`. The tests run in a temporary directory and cover
 extension, remastering, section generation, preview and preservation of the untouched WAV samples.
 For YuE2 generation, re-rendering, continuation and remaster tests, use `TEST_RUNNER_STUDIO_YUE=1`.
+For Cover tests, install the transcription weights and set `TEST_RUNNER_STUDIO_COVER=1`.
+Combine it with `TEST_RUNNER_STUDIO_RENDER=1` to test an ABC cover of a MiniMax track.
 Live tests are skipped by default.
 
 ## Architecture

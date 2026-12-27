@@ -10,5 +10,5 @@ fi
 git -C build/yue submodule update --init --depth 1
 cmake -S build/yue -B build/yue-native -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
     -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=OFF
-cmake --build build/yue-native --target yue-synth -j 5
+cmake --build build/yue-native --target yue-synth yue-transcribe -j 5
 otool -L build/yue-native/yue-synth

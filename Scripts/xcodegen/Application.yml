@@ -29,9 +29,9 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -eu
-          for name in mm-synth mm-lm yue-synth; do
+          for name in mm-synth mm-lm yue-synth yue-transcribe; do
               dir=native
-              if [ "$name" = yue-synth ]; then dir=yue-native; fi
+              case "$name" in yue-*) dir=yue-native ;; esac
               helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/$name"
               mkdir -p "$(dirname "$helper")"
               cp "$SRCROOT/build/$dir/$name" "$helper"

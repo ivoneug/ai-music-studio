@@ -5,6 +5,8 @@ import Foundation
 
 protocol ModelServiceProtocol {
     func ready(_ model: MusicModel) -> Bool
+    var transcriptionReady: Bool { get }
+    func installTranscriber(update: @escaping @Sendable (Int, Int) async -> Void) async throws
     func install(_ model: MusicModel, update: @escaping @Sendable (Int, Int) async -> Void) async throws
 }
 
@@ -70,11 +72,23 @@ extension ModelService: ModelServiceProtocol {
     func install(_ model: MusicModel, update: @escaping @Sendable (Int, Int) async -> Void) async throws {
         let files = model == .yue ? YueWeights.files : miniMaxFiles
         let base = model == .yue ? YueWeights.base : Constants.base
-        let manager = FileManager.default
-        try manager.createDirectory(at: StudioPaths.models, withIntermediateDirectories: true)
         guard files.count == model.fileCount else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        try await download(files, base: base, update: update)
+    }
+
+    var transcriptionReady: Bool {
+        YueWeights.transcription.allSatisfy(\.installed)
+    }
+
+    func installTranscriber(update: @escaping @Sendable (Int, Int) async -> Void) async throws {
+        try await download(YueWeights.transcription, base: YueWeights.base, update: update)
+    }
+
+    private func download(_ files: [ModelFile], base: String, update: @escaping @Sendable (Int, Int) async -> Void) async throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: StudioPaths.models, withIntermediateDirectories: true)
         for (index, file) in files.enumerated() where file.installed == false {
             try Task.checkCancellation()
             await update(index + 1, files.count)

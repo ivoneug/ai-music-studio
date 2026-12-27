@@ -112,6 +112,8 @@ extension Revision.Kind {
             return draft.extendTitle
         case .remaster:
             return Localizations.Studio.remaster
+        case .cover:
+            return Localizations.Cover.title
         case .rerender:
             return Localizations.Studio.rerender
         }
