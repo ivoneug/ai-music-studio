@@ -318,6 +318,9 @@ final class RenderTests: XCTestCase {
 
 private struct TestLibrary: LibraryRepositoryProtocol {
 
+    func loadCatalog() throws -> ProjectCatalog { ProjectCatalog() }
+    func saveCatalog(_ catalog: ProjectCatalog) throws {}
+
     func songs() throws -> [Song] {
         []
     }

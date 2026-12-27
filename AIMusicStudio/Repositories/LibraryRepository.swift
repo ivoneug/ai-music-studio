@@ -3,6 +3,8 @@
 import Foundation
 
 protocol LibraryRepositoryProtocol {
+    func loadCatalog() throws -> ProjectCatalog
+    func saveCatalog(_ catalog: ProjectCatalog) throws
     func songs() throws -> [Song]
     func codes(for song: Song) async throws -> String
     func save(_ song: Song) throws
@@ -11,11 +13,16 @@ protocol LibraryRepositoryProtocol {
 
 final class LibraryRepository {
 
+    private let catalogURL: URL
     private let moveToTrash: (URL) throws -> Void
 
-    init(moveToTrash: @escaping (URL) throws -> Void = { url in
-        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
-    }) {
+    init(
+        catalogURL: URL = StudioPaths.library.appending(path: "projects.json"),
+        moveToTrash: @escaping (URL) throws -> Void = { url in
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        }
+    ) {
+        self.catalogURL = catalogURL
         self.moveToTrash = moveToTrash
     }
 
@@ -27,6 +34,19 @@ final class LibraryRepository {
 
 // MARK: - LibraryRepositoryProtocol
 extension LibraryRepository: LibraryRepositoryProtocol {
+
+    func loadCatalog() throws -> ProjectCatalog {
+        do {
+            return try JSONDecoder().decode(ProjectCatalog.self, from: Data(contentsOf: catalogURL))
+        } catch CocoaError.fileReadNoSuchFile {
+            return ProjectCatalog()
+        }
+    }
+
+    func saveCatalog(_ catalog: ProjectCatalog) throws {
+        try FileManager.default.createDirectory(at: catalogURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(catalog).write(to: catalogURL, options: .atomic)
+    }
 
     func songs() throws -> [Song] {
         let manager = FileManager.default
